@@ -353,7 +353,7 @@ namespace LiteMonitor
 
             // 刷新时保持选中/滚动/排序
             string? selected = keepState ? SelectedApp() : null;
-            int scroll = keepState && _grid.FirstDisplayedScrollingRowIndex >= 0 ? _grid.FirstDisplayedScrollingRowIndex : 0;
+            int scroll = keepState ? _grid.FirstDisplayedScrollingRowIndex : 0; // 最小化时为 -1
             int curCol = keepState ? (_grid.CurrentCell?.ColumnIndex ?? -1) : -1;
             var sortCol = _grid.SortedColumn ?? _grid.Columns["Total"]; // 默认按总量降序，并显示排序箭头
             var sortDir = _grid.SortedColumn != null ? _grid.SortOrder : SortOrder.Descending;
@@ -361,36 +361,45 @@ namespace LiteMonitor
             long max = rows.Count > 0 ? Math.Max(1, rows.Max(r => r.Up + r.Down)) : 1;
             long periodTotal = Math.Max(1, sumUp + sumDown);
 
+            // 原地更新已有行，只增删有变化的行。不能 Rows.Clear() 重建：
+            // 清空会让滚动条消失再出现，Fill 列宽每次重算都有取整误差，导致列左右抖动
+            var existing = new Dictionary<string, DataGridViewRow>(StringComparer.OrdinalIgnoreCase);
+            foreach (DataGridViewRow r in _grid.Rows)
+                if (r.Tag is RowData old) existing[old.App] = r;
+
             _grid.SuspendLayout();
-            _grid.Rows.Clear();
             int rank = 0;
             foreach (var (app, up, down) in rows)
             {
                 var (su, sd) = live ? AppTrafficLogger.GetSpeed(app) : (0, 0);
                 long speed = su + sd;
-                int i = _grid.Rows.Add(++rank, AppName(app), Fmt(up), Fmt(down), Fmt(up + down),
-                                       speed > 0 ? $"↓{Fmt(sd)}/s ↑{Fmt(su)}/s" : "", "");
-                var row = _grid.Rows[i];
+                if (!existing.Remove(app, out var row))
+                {
+                    row = _grid.Rows[_grid.Rows.Add()];
+                    row.Cells["App"].Value = AppName(app);
+                }
                 row.Tag = new RowData { App = app, Up = up, Down = down, Speed = speed, Max = max, PeriodTotal = periodTotal };
+                row.Cells["Rank"].Value = ++rank;
+                row.Cells["Up"].Value = Fmt(up);
+                row.Cells["Down"].Value = Fmt(down);
+                row.Cells["Total"].Value = Fmt(up + down);
+                row.Cells["Speed"].Value = speed > 0 ? $"↓{Fmt(sd)}/s ↑{Fmt(su)}/s" : "";
+                row.Cells["Speed"].Style.ForeColor = speed >= 1L << 20 ? C_Highlight : speed > 0 ? C_TextMain : Color.Empty; // ≥ 1MB/s 高亮
                 row.Cells["App"].ToolTipText = AppTrafficLogger.GetPath(app) ?? app;
-                if (speed >= 1L << 20) row.Cells["Speed"].Style.ForeColor = C_Highlight; // ≥ 1MB/s
-                else if (speed > 0) row.Cells["Speed"].Style.ForeColor = C_TextMain;
             }
+            foreach (var gone in existing.Values) _grid.Rows.Remove(gone);
             if (sortCol != null && sortDir != SortOrder.None)
                 _grid.Sort(sortCol, sortDir == SortOrder.Ascending ? ListSortDirection.Ascending : ListSortDirection.Descending);
             _grid.ResumeLayout();
+            _grid.InvalidateColumn(_grid.Columns["Chart"]!.Index); // 占比由 Tag 绘制，单元格值不变，需主动重绘
 
             _grid.ClearSelection();
-            _grid.CurrentCell = null;
-            if (selected != null)
-                foreach (DataGridViewRow r in _grid.Rows)
-                    if ((r.Tag as RowData)?.App == selected)
-                    {
-                        if (curCol >= 0) _grid.CurrentCell = r.Cells[curCol]; // 保留当前列，表头高亮不丢失
-                        r.Selected = true;
-                        break;
-                    }
-            if (scroll > 0 && scroll < _grid.Rows.Count) _grid.FirstDisplayedScrollingRowIndex = scroll;
+            var keep = selected == null ? null : _grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => (r.Tag as RowData)?.App == selected);
+            var cell = keep != null && curCol >= 0 ? keep.Cells[curCol] : null; // 保留当前列，表头高亮不丢失
+            if (_grid.CurrentCell != cell) _grid.CurrentCell = cell;
+            if (keep != null) keep.Selected = true;
+            int first = _grid.FirstDisplayedScrollingRowIndex;
+            if (first >= 0 && scroll >= 0 && scroll < _grid.Rows.Count && first != scroll) _grid.FirstDisplayedScrollingRowIndex = scroll;
         }
 
         private static bool AppTrafficTracerRunning() => src.SystemServices.AppTrafficTracer.IsRunning;
