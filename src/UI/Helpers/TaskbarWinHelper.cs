@@ -184,28 +184,80 @@ namespace LiteMonitor.src.UI.Helpers
         // =================================================================
         // 句柄与信息获取 (通用逻辑)
         // =================================================================
-        public (IntPtr hTaskbar, IntPtr hTray) FindHandles(string targetDevice)
+        public void InvalidateCache()
         {
-            Screen target = Screen.PrimaryScreen;
-            if (!string.IsNullOrEmpty(targetDevice))
+            _lastWindowRect = Rectangle.Empty;
+            _cachedResult = Rectangle.Empty;
+            _isCacheValid = false;
+        }
+
+        public bool IsTargetMonitorAvailable(string targetDevice)
+        {
+            if (string.IsNullOrEmpty(targetDevice)) return true;
+            return Screen.AllScreens.Any(s => s.DeviceName == targetDevice);
+        }
+
+        public bool IsHandleOnDevice(IntPtr hTaskbar, string targetDevice)
+        {
+            if (hTaskbar == IntPtr.Zero || !IsWindow(hTaskbar)) return false;
+            if (string.IsNullOrEmpty(targetDevice)) return true;
+            try
             {
-                target = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == targetDevice) ?? Screen.PrimaryScreen;
+                return Screen.FromHandle(hTaskbar)?.DeviceName == targetDevice;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public (IntPtr hTaskbar, IntPtr hTray, bool isTargetMatched) FindHandlesWithStatus(string targetDevice)
+        {
+            Screen? target = null;
+            bool hasTargetDevice = !string.IsNullOrEmpty(targetDevice);
+            if (hasTargetDevice)
+            {
+                target = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == targetDevice);
+            }
+            else
+            {
+                target = Screen.PrimaryScreen;
+            }
+
+            if (target == null)
+            {
+                IntPtr hPrimary = FindWindow("Shell_TrayWnd", null);
+                IntPtr hPrimaryTray = FindWindowEx(hPrimary, IntPtr.Zero, "TrayNotifyWnd", null);
+                return (hPrimary, hPrimaryTray, false);
             }
 
             if (target.Primary)
             {
                 IntPtr hTaskbar = FindWindow("Shell_TrayWnd", null);
                 IntPtr hTray = FindWindowEx(hTaskbar, IntPtr.Zero, "TrayNotifyWnd", null);
-                return (hTaskbar, hTray);
+                return (hTaskbar, hTray, hTaskbar != IntPtr.Zero);
             }
             else
             {
-                IntPtr hTaskbar = FindSecondaryTaskbar(target);
-                return (hTaskbar, IntPtr.Zero);
+                IntPtr hSecondary = TryFindSecondaryTaskbar(target);
+                if (hSecondary != IntPtr.Zero)
+                {
+                    return (hSecondary, IntPtr.Zero, true);
+                }
+
+                IntPtr hFallback = FindWindow("Shell_TrayWnd", null);
+                IntPtr hFallbackTray = FindWindowEx(hFallback, IntPtr.Zero, "TrayNotifyWnd", null);
+                return (hFallback, hFallbackTray, false);
             }
         }
 
-        private IntPtr FindSecondaryTaskbar(Screen screen)
+        public (IntPtr hTaskbar, IntPtr hTray) FindHandles(string targetDevice)
+        {
+            var result = FindHandlesWithStatus(targetDevice);
+            return (result.hTaskbar, result.hTray);
+        }
+
+        private IntPtr TryFindSecondaryTaskbar(Screen screen)
         {
             IntPtr hWnd = IntPtr.Zero;
             while ((hWnd = FindWindowEx(IntPtr.Zero, hWnd, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
@@ -215,7 +267,7 @@ namespace LiteMonitor.src.UI.Helpers
                 if (screen.Bounds.Contains(r.Location) || screen.Bounds.IntersectsWith(r))
                     return hWnd;
             }
-            return FindWindow("Shell_TrayWnd", null);
+            return IntPtr.Zero;
         }
 
         public Rectangle GetTaskbarRect(IntPtr hTaskbar, string targetDevice)
@@ -236,11 +288,9 @@ namespace LiteMonitor.src.UI.Helpers
             // =========================================================================
             try
             {
-                Screen screen = null;
-                if (!string.IsNullOrEmpty(targetDevice)) 
+                Screen? screen = Screen.FromHandle(hTaskbar);
+                if (screen == null && !string.IsNullOrEmpty(targetDevice))
                     screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == targetDevice);
-                if (screen == null) 
-                    screen = Screen.FromHandle(hTaskbar);
 
                 if (screen != null)
                 {

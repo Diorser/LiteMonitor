@@ -22,6 +22,7 @@ namespace LiteMonitor.src.UI.Helpers
         private IntPtr _hTaskbar = IntPtr.Zero;
         private IntPtr _hTray = IntPtr.Zero;
         private bool _isWin11;
+        private bool _isOnTargetMonitor = false;
         
         // 样式相关
         private bool _lastIsLightTheme = false;
@@ -82,11 +83,51 @@ namespace LiteMonitor.src.UI.Helpers
         // =================================================================
         // 布局与定位
         // =================================================================
-        public void FindHandles()
+        public bool FindHandles()
         {
-            var handles = _winHelper.FindHandles(_cfg.TaskbarMonitorDevice);
+            IntPtr oldTaskbar = _hTaskbar;
+            var handles = _winHelper.FindHandlesWithStatus(_cfg.TaskbarMonitorDevice);
             _hTaskbar = handles.hTaskbar;
             _hTray = handles.hTray;
+            _isOnTargetMonitor = handles.isTargetMatched;
+
+            if (_hTaskbar != oldTaskbar)
+            {
+                if (oldTaskbar != IntPtr.Zero)
+                {
+                    _winHelper.RestoreTaskbar();
+                }
+                _winHelper.InvalidateCache();
+                if (_hTaskbar != IntPtr.Zero)
+                {
+                    _winHelper.AttachToTaskbar(_hTaskbar);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        public void InvalidateCache()
+        {
+            _winHelper.InvalidateCache();
+        }
+
+        public bool NeedsMonitorRebind()
+        {
+            string targetDevice = _cfg.TaskbarMonitorDevice;
+            if (string.IsNullOrEmpty(targetDevice)) return false;
+
+            if (!_isOnTargetMonitor)
+            {
+                return _winHelper.IsTargetMonitorAvailable(targetDevice);
+            }
+
+            if (_winHelper.IsTargetMonitorAvailable(targetDevice) && !_winHelper.IsHandleOnDevice(_hTaskbar, targetDevice))
+            {
+                return true;
+            }
+
+            return false;
         }
 
         public bool IsTaskbarValid()
