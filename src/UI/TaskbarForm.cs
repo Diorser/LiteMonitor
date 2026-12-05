@@ -1,5 +1,6 @@
 using LiteMonitor.src.Core;
 using LiteMonitor.src.UI.Helpers;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -24,6 +25,7 @@ namespace LiteMonitor
         private ContextMenuStrip? _currentMenu;
         private DateTime _lastFindHandleTime = DateTime.MinValue;
         private string _lastLayoutSignature = "";
+        private volatile bool _displaySettingsChanged = false;
         private readonly TaskbarTooltipHelper _tooltipHelper;
         
         // 公开属性
@@ -69,6 +71,8 @@ namespace LiteMonitor
             _timer.Tick += (_, __) => Tick();
             _timer.Start();
 
+            SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+
             // 鼠标悬浮提示初始化
             _tooltipHelper = new TaskbarTooltipHelper(this, _cfg, _ui);
 
@@ -100,6 +104,7 @@ namespace LiteMonitor
         {
             if (disposing)
             {
+                SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
                 _winHelper?.RestoreTaskbar();
                 _timer.Stop();
                 _timer.Dispose();
@@ -107,6 +112,11 @@ namespace LiteMonitor
                 _tooltipHelper?.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+        {
+            _displaySettingsChanged = true;
         }
 
         protected override void WndProc(ref Message m)
@@ -171,14 +181,20 @@ namespace LiteMonitor
 
         private void Tick()
         {
-            // [Fix] 周期性检查句柄，防止 Explorer 重启后句柄失效
-            // 优化：仅在重试期或句柄无效时调用 FindHandles，且限制调用频率
+            // [Fix] 周期性检查句柄，防止 Explorer 重启或副屏断电重连后停留在错误任务栏
             bool isHandleInvalid = !_bizHelper.IsTaskbarValid();
-            
-            // 如果处于重试期，或者句柄无效且距离上次查找超过2秒(防止无Explorer时高频空转)
-            if (isHandleInvalid && (DateTime.Now - _lastFindHandleTime).TotalSeconds > 2)
+            bool displayChanged = _displaySettingsChanged;
+            bool canRetry = (DateTime.Now - _lastFindHandleTime).TotalSeconds > 2;
+            bool needsRebind = displayChanged || (canRetry && _bizHelper.NeedsMonitorRebind());
+
+            if ((isHandleInvalid && canRetry) || needsRebind)
             {
-                _bizHelper.FindHandles();
+                _displaySettingsChanged = false;
+                _bizHelper.InvalidateCache();
+                if (_bizHelper.FindHandles() || displayChanged)
+                {
+                    _lastLayoutSignature = "";
+                }
                 _lastFindHandleTime = DateTime.Now;
             }
 
