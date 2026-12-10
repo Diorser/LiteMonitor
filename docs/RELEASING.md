@@ -15,7 +15,13 @@
 
 ## 版本与重试
 
-`Directory.Build.props` 的 `1.3.8` 是本地构建基线。正式发布取基线、有效的三段数字 Tag 及已有 Release 的最高版本，默认递增补丁；本仓库当前无历史 Tag/Release，第一次为 `v1.3.9`。预发行 Tag 不参与正式版本。补丁达到 Windows 文件版本上限时向次版本进位。
+`Directory.Build.props` 的 `Version` 是本地构建及最低发布版本，目前为 `1.4.0`。维护者已有的 `resources/更新说明-X.Y.Z.txt` 也是明确的版本声明，文件首行须为 `LiteMonitor X.Y.Z 更新说明`。发布计划按数值取项目版本和更新说明声明中的最高版本，并校验最高版本的文件名与标题一致；普通 README 和维护文档不会作为版本声明。
+
+明确声明的版本高于所有已占用的正式 Tag/Release 时，直接使用该版本，不额外递增；无历史版本时也使用声明版本。声明版本已使用后，有实际变化才在历史最高版本上自动递增补丁。预发行 Tag 不参与正式版本，草稿和已有 Tag 保留其版本，重复成功运行不会递增。补丁达到 Windows 文件版本上限时向次版本进位。
+
+例如：已有 `v1.3.10`，声明 `1.4.0`，下一次准确发布 `v1.4.0`；之后没有新的版本声明而程序又有变更，则发布 `v1.4.1`。日常补丁发布不需要人工改版本；有明确功能版本规划时，按现有习惯新增对应的更新说明即可，CI 会自动识别。更新说明是发布输入，因此其变更参与发布判定。
+
+当实际发布版本与更新说明版本相同时，Release Notes 和更新清单会包含维护者原有的功能说明，ZIP 也附带该说明文件；自动递增的后续补丁不会重复附带旧功能版说明。历史 `v1.3.10` 保留，版本纠正通过新的 `v1.4.0` 完整构建交付，避免仅改页面标题而程序内部版本仍然不一致。
 
 同一版本通过 MSBuild 属性传给主程序与 Updater 的 Version、AssemblyVersion、FileVersion 和 InformationalVersion。AssemblyVersion/FileVersion 的第四段为 0。Git Tag、Release 标题、ZIP、更新清单与文件版本一致，不产生版本号回写提交。
 
@@ -58,5 +64,7 @@ node automation/release.mjs plan
 ```
 
 修改 NuGet 引用后由维护者运行 `./automation/build.ps1 -UpdateLocks` 并提交更新的锁文件；普通发布不需要此开关或任何版本编辑。`artifacts/` 是可删除的构建输出，不提交到 Git。
+
+`Directory.Build.props` 默认声明 `win-x64` 还原目标，普通 `dotnet restore` 或 IDE 还原也会保留锁文件中的 Windows x64 依赖。不要手工删除锁文件内的运行时分组。CI 会先在轻量任务中检查所有锁文件，再进行 Windows 构建；如果遗漏目标，需按上述维护流程重新生成锁文件，不能通过关闭 locked mode 绕过检查。
 
 .NET 8 的支持周期和 GitHub 托管 runner、官方 Actions 的平台策略会变化，系统不能替代未来的框架迁移和平台维护。定期检查 .NET 支持状态，并在框架升级时一起运行完整回归与打包链路。
