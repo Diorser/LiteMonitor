@@ -16,6 +16,18 @@ namespace LiteMonitor.src.SystemServices
         private static List<GpuOption>? _cachedGpuOptions = null;
         private static List<string>? _cachedMoboTempList = null;
         private static List<string>? _cachedMemoryTempList = null;
+        private static TempSensorLists? _cachedTempSensorLists = null;
+
+        /// <summary>
+        /// ★★★ [新增] 按硬件分类的温度传感器列表 (供温度传感器绑定页使用) ★★★
+        /// </summary>
+        public sealed class TempSensorLists
+        {
+            public List<string> Cpu { get; set; } = new();
+            public List<string> Gpu { get; set; } = new();
+            public List<string> Memory { get; set; } = new();
+            public List<string> Storage { get; set; } = new();
+        }
 
         public sealed class GpuOption
         {
@@ -35,6 +47,7 @@ namespace LiteMonitor.src.SystemServices
             _cachedGpuOptions = null;
             _cachedMoboTempList = null;
             _cachedMemoryTempList = null;
+            _cachedTempSensorLists = null;
         }
 
         /// <summary>
@@ -282,6 +295,63 @@ namespace LiteMonitor.src.SystemServices
             var final = list.Distinct().ToList();
             if (final.Count > 0) _cachedMemoryTempList = final;
             return final.ToList();
+        }
+
+        /// <summary>
+        /// ★★★ [新增] 扫描所有硬件的温度传感器，按 CPU/GPU/内存/磁盘 分类 ★★★
+        /// 用于"温度传感器绑定"页的下拉列表，格式与主板温度一致："SensorName [HardwareName]"
+        /// </summary>
+        public static TempSensorLists ListAllTempSensors(IComputer computer, object syncLock)
+        {
+            if (_cachedTempSensorLists != null)
+                return CloneTempLists(_cachedTempSensorLists);
+
+            var result = new TempSensorLists();
+            lock (syncLock)
+            {
+                void Scan(IHardware hw)
+                {
+                    var target = hw.HardwareType switch
+                    {
+                        HardwareType.Cpu => result.Cpu,
+                        HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel => result.Gpu,
+                        HardwareType.Memory => result.Memory,
+                        HardwareType.Storage => result.Storage,
+                        _ => null
+                    };
+
+                    if (target != null)
+                    {
+                        foreach (var s in hw.Sensors)
+                        {
+                            if (s.SensorType == SensorType.Temperature)
+                                target.Add(GenerateSmartName(s, hw, computer));
+                        }
+                    }
+                    foreach (var sub in hw.SubHardware) Scan(sub);
+                }
+                foreach (var hw in computer.Hardware) Scan(hw);
+            }
+
+            result.Cpu.Sort(); result.Gpu.Sort(); result.Memory.Sort(); result.Storage.Sort();
+            result.Cpu = result.Cpu.Distinct().ToList();
+            result.Gpu = result.Gpu.Distinct().ToList();
+            result.Memory = result.Memory.Distinct().ToList();
+            result.Storage = result.Storage.Distinct().ToList();
+
+            _cachedTempSensorLists = CloneTempLists(result);
+            return result;
+        }
+
+        private static TempSensorLists CloneTempLists(TempSensorLists source)
+        {
+            return new TempSensorLists
+            {
+                Cpu = source.Cpu.ToList(),
+                Gpu = source.Gpu.ToList(),
+                Memory = source.Memory.ToList(),
+                Storage = source.Storage.ToList()
+            };
         }
     }
 }

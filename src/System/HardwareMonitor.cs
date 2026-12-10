@@ -454,8 +454,10 @@ namespace LiteMonitor.src.SystemServices
             bool needGpu = forceAll || _cfg.IsAnyEnabled("GPU");
             
             // 4. ★★★ [优化 1] 内存: 如果走了计数器，就不需要 LHM 轮询了 ★★★
-            // 但多内存温度 (MEM.Temp@...) 只能从 LHM 读取，必须始终更新
-            bool needMemTemp = forceAll || _cfg.IsAnyEnabled("MEM.Temp");
+            // 但多内存温度 (MEM.Temp@...) / 绑定或聚合温度只能从 LHM 读取，必须始终更新
+            bool needMemTemp = forceAll || _cfg.IsAnyEnabled("MEM.Temp") ||
+                               !string.IsNullOrEmpty(_cfg.PreferredMemTemp) ||
+                               _cfg.MemTempDisplayMode != 0;
             bool needMem = forceAll || needMemTemp || (_cfg.IsAnyEnabled("MEM") && !useCounter);
             
             // 5. 网络: 保持不变
@@ -466,7 +468,11 @@ namespace LiteMonitor.src.SystemServices
 
             // 6. ★★★ [优化 2] 磁盘: 智能判断 ★★★
             // 只有当 (没开计数器 OR 指定了特定盘 OR 需要看温度) 时，才需要 LHM 介入
-            bool needDiskTemp = _cfg.IsAnyEnabled("DISK.Temp");
+            bool needDiskTemp = _cfg.IsAnyEnabled("DISK.Temp") ||
+                                !string.IsNullOrEmpty(_cfg.PreferredSsdTemp) ||
+                                !string.IsNullOrEmpty(_cfg.PreferredHddTemp) ||
+                                _cfg.SsdTempDisplayMode != 0 ||
+                                _cfg.HddTempDisplayMode != 0;
             bool hasSpecificDisk = !string.IsNullOrEmpty(_cfg.PreferredDisk);
             bool needDiskSpeed = _cfg.IsAnyEnabled("DISK") && (!useCounter || hasSpecificDisk);
             bool needDisk = forceAll || needDiskSpeed || needDiskTemp;
@@ -673,6 +679,9 @@ namespace LiteMonitor.src.SystemServices
         public static List<string> ListAllMoboTemps() => HardwareScanner.ListAllMoboTemps(Instance!._computer, Instance!._lock);
 
         public static List<string> ListAllMemoryTemps() => HardwareScanner.ListAllMemoryTemps(Instance!._computer, Instance!._lock);
+
+        // ★★★ [新增] 按硬件分类的温度传感器列表 (温度传感器绑定页用) ★★★
+        public static HardwareScanner.TempSensorLists ListAllTempSensors() => HardwareScanner.ListAllTempSensors(Instance!._computer, Instance!._lock);
         #endregion
 
         #region Inner Visitors

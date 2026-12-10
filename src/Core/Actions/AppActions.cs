@@ -248,6 +248,19 @@ namespace LiteMonitor.src.Core.Actions
             }
         }
 
+        // =============================================================
+        // 8. 网页界面风格 (任务管理器「性能」风格 / 原版看板)
+        // =============================================================
+        public static void ApplyWebUiMode(Settings cfg, string mode)
+        {
+            string normalized = WebUiModes.Normalize(mode);
+            if (cfg.WebUiMode == normalized) return;
+
+            cfg.WebUiMode = normalized;
+            cfg.Save();
+            // 网页按请求实时读取该配置，已打开的页面会在下一次快照推送时检测到并自动刷新
+        }
+
         // --- 内部辅助 ---
         private static void ReloadTaskbarWindows()
         {

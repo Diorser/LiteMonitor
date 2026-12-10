@@ -270,11 +270,22 @@ namespace LiteMonitor.src.WebServer
             <div class='tag'><b>IP</b> <span id='sys-ip'>--</span></div>
             <div class='tag'><b>RUNTIME</b> <span id='sys-uptime'>--</span></div>
             <div id='btn-auth' class='tag' style='cursor:pointer;display:none' onclick='showAuth()' title='输入密码 / Enter Password'><b>AUTH</b> <span>🔒</span></div>
+             <div id='btn-gear' class='tag' style='cursor:pointer' title='设置 / Settings'><span>⚙</span></div>
              <div class='tag'>
                 <div id='status-dot' style='width:8px; height:8px; border-radius:50%; background:var(--text-sub); margin-right:6px;'></div>
                 <span id='status-text' style='font-weight:700; font-size:0.8rem;'>--</span>
             </div>
         </div>
+    </div>
+
+    <div id='settings-pop' style='display:none;position:fixed;top:60px;right:16px;z-index:60;width:300px;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);'>
+        <div style='font-size:13px;font-weight:700;margin-bottom:12px;'>设置 / Settings</div>
+        <div style='font-size:12px;color:var(--text-sub);margin-bottom:6px;'>界面风格 / Interface</div>
+        <div style='display:flex;gap:6px;'>
+            <button id='mode-perf' class='btn' style='flex:1;padding:7px 6px;font-size:12px;' onclick=""switchMode('perf')"">任务管理器风格</button>
+            <button id='mode-classic' class='btn' style='flex:1;padding:7px 6px;font-size:12px;' onclick=""switchMode('classic')"">原版看板</button>
+        </div>
+        <div style='margin-top:10px;font-size:11px;color:var(--text-sub);'>切换后所有已打开的页面会自动刷新</div>
     </div>
 
     <div class='dashboard' id='board'></div>
@@ -290,7 +301,45 @@ namespace LiteMonitor.src.WebServer
     <script>
         let pwd = localStorage.getItem('ws_pwd') || '';
         const AUTH_REQUIRED = {{AUTH_REQUIRED}};
+        const PAGE_MODE = '{{UI_MODE}}';
         const board = document.getElementById('board');
+
+        // ---------- 界面风格切换 ----------
+        const settingsPop = document.getElementById('settings-pop');
+
+        function toggleSettings() {
+            const show = settingsPop.style.display !== 'block';
+            settingsPop.style.display = show ? 'block' : 'none';
+            if (show) {
+                document.getElementById('mode-perf').style.opacity = PAGE_MODE === 'perf' ? '1' : '0.55';
+                document.getElementById('mode-classic').style.opacity = PAGE_MODE === 'classic' ? '1' : '0.55';
+            }
+        }
+
+        // 齿轮用独立监听器并阻止冒泡，避免被下面的外部点击关闭逻辑立刻关掉
+        document.getElementById('btn-gear').addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleSettings();
+        });
+
+        async function switchMode(mode) {
+            if (mode === PAGE_MODE) { settingsPop.style.display = 'none'; return; }
+            try {
+                const qs = 'mode=' + encodeURIComponent(mode) + (pwd ? '&pwd=' + encodeURIComponent(pwd) : '');
+                const res = await fetch('/api/ui?' + qs, { cache: 'no-store' });
+                if (res.status === 401) { showAuth(); return; }
+            } catch (e) { console.error(e); }
+            // 带时间戳跳转，避免浏览器缓存旧页面
+            location.replace(location.pathname + '?_t=' + Date.now());
+        }
+
+        document.addEventListener('click', (e) => {
+            if (settingsPop.style.display !== 'block') return;
+            if (settingsPop.contains(e.target)) return;
+            const gear = document.getElementById('btn-gear');
+            if (gear && gear.contains(e.target)) return;   // 点击齿轮本身由 toggleSettings 处理
+            settingsPop.style.display = 'none';
+        });
         
         if (AUTH_REQUIRED) {
             document.getElementById('btn-auth').style.display = 'flex';
@@ -359,6 +408,7 @@ namespace LiteMonitor.src.WebServer
             ws.onmessage = (event) => {
                 try {
                     const d = JSON.parse(event.data);
+                    if (d.sys && d.sys.ui && d.sys.ui !== PAGE_MODE) { location.replace(location.pathname + '?_t=' + Date.now()); return; }
                     if (d.sys) {
                         document.getElementById('sys-ip').innerText = `${d.sys.ip}:${d.sys.port}`;
                         document.getElementById('sys-uptime').innerText = d.sys.uptime;

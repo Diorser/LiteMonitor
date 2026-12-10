@@ -3,5 +3,6 @@
 .vs/
 .idea/
 artifacts/
+.trae/
 *.user
 *.suo

@@ -40,6 +40,14 @@ namespace LiteMonitor.src.SystemServices
         private string _lastPrefDisk = "";
         private string _lastPrefNet = "";
         private string _lastPrefGpu = "";
+
+        // ★★★ [新增] 温度传感器绑定版本追踪 ★★★
+        private string _lastPrefCpuTemp = "";
+        private string _lastPrefGpuTemp = "";
+        private string _lastPrefVramTemp = "";
+        private string _lastPrefMemTemp = "";
+        private string _lastPrefSsdTemp = "";
+        private string _lastPrefHddTemp = "";
         
         public HardwareValueProvider(Computer c, Settings s, SensorMap map, NetworkManager net, DiskManager disk, FpsCounter fpsCounter,PerformanceCounterManager perfManager, object syncLock, Dictionary<string, float> lastValid)
         {
@@ -70,6 +78,12 @@ namespace LiteMonitor.src.SystemServices
             _lastPrefDisk = _cfg.PreferredDisk;
             _lastPrefNet = _cfg.PreferredNetwork;
             _lastPrefGpu = _cfg.PreferredGpu ?? "";
+            _lastPrefCpuTemp = _cfg.PreferredCpuTemp;
+            _lastPrefGpuTemp = _cfg.PreferredGpuTemp;
+            _lastPrefVramTemp = _cfg.PreferredVramTemp;
+            _lastPrefMemTemp = _cfg.PreferredMemTemp;
+            _lastPrefSsdTemp = _cfg.PreferredSsdTemp;
+            _lastPrefHddTemp = _cfg.PreferredHddTemp;
 
             // 1. 预查找用户指定的首选传感器 (风扇、水泵、主板温度)
             string[] preferredKeys = { "CPU.Fan", "CPU.Pump", "CASE.Fan", "MOBO.Temp" };
@@ -87,6 +101,14 @@ namespace LiteMonitor.src.SystemServices
                     if (s != null) newCache[key] = s;
                 }
             }
+
+            // 1.5 ★★★ [新增] 应用温度传感器绑定 (CPU/GPU/显存/内存/SSD/HDD) ★★★
+            ApplyTempBinding(newCache, "CPU.Temp", _lastPrefCpuTemp);
+            ApplyTempBinding(newCache, "GPU.Temp", _lastPrefGpuTemp);
+            ApplyTempBinding(newCache, "GPU.VRAM.Temp", _lastPrefVramTemp);
+            ApplyTempBinding(newCache, "MEM.Temp", _lastPrefMemTemp);
+            ApplyTempBinding(newCache, "SSD.Temp", _lastPrefSsdTemp);
+            ApplyTempBinding(newCache, "HDD.Temp", _lastPrefHddTemp);
 
             // 2. 预查找首选磁盘 (DISK.*)
             if (!string.IsNullOrEmpty(_lastPrefDisk))
@@ -138,8 +160,7 @@ namespace LiteMonitor.src.SystemServices
         /// <summary>
         /// 极速反向查找：解析保存的字符串（格式：SensorName [HardwareName]）并定位到 ISensor 对象
         /// </summary>
-        private ISensor? FindSensorReverse(string savedString, SensorType type)
-        {
+        private ISensor? FindSensorReverse(string savedString, SensorType type)        {
             if (string.IsNullOrEmpty(savedString) || savedString.Contains("Auto") || savedString.Contains("自动")) 
                 return null;
 
@@ -188,6 +209,120 @@ namespace LiteMonitor.src.SystemServices
             return null;
         }
 
+        /// <summary>
+        /// ★★★ [新增] 应用温度传感器绑定：将用户指定的传感器写入缓存，覆盖自动识别结果 ★★★
+        /// </summary>
+        private void ApplyTempBinding(Dictionary<string, ISensor> cache, string targetKey, string pref)
+        {
+            if (string.IsNullOrWhiteSpace(pref) ||
+                pref.Contains("自动", StringComparison.OrdinalIgnoreCase) ||
+                pref.Contains("Auto", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var s = FindSensorReverse(pref, SensorType.Temperature);
+            if (s != null) cache[targetKey] = s;
+        }
+
+        /// <summary>
+        /// ★★★ [新增] 判断某分类是否手动绑定了温度传感器 ★★★
+        /// </summary>
+        private bool IsManualTempBound(string pref)
+        {
+            return !string.IsNullOrWhiteSpace(pref) &&
+                   !pref.Contains("自动", StringComparison.OrdinalIgnoreCase) &&
+                   !pref.Contains("Auto", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // ★★★ [新增] 分类温度显示模式常量 ★★★
+        private const int TempModeSingle = 0;
+        private const int TempModeMax = 1;
+        private const int TempModeAvg = 2;
+
+        /// <summary>
+        /// ★★★ [新增] 内存/SSD/HDD 分类温度取值 ★★★
+        /// 模式 0: 单传感器 (走通用兜底, 读取绑定的传感器)
+        /// 模式 1: 最高温度 (该分类所有温度传感器中的最大值, 实时)
+        /// 模式 2: 平均温度 (该分类所有温度传感器的算术平均值)
+        /// </summary>
+        private float? GetCategoryTempValue(string key)
+        {
+            int mode = key == "MEM.Temp" ? _cfg.MemTempDisplayMode :
+                       key == "SSD.Temp" ? _cfg.SsdTempDisplayMode :
+                       _cfg.HddTempDisplayMode;
+
+            if (mode == TempModeSingle) return null; // 单传感器模式: 交给通用兜底读取绑定传感器
+
+            var values = CollectCategoryTempValues(key);
+            if (values.Count == 0) return null;
+
+            return mode == TempModeMax ? Max(values) : Avg(values);
+        }
+
+        /// <summary>
+        /// 收集指定分类的所有温度传感器实时值
+        /// </summary>
+        private List<float> CollectCategoryTempValues(string key)
+        {
+            var values = new List<float>();
+
+            if (key == "MEM.Temp")
+            {
+                // 内存条温度可能位于 Memory 的子硬件中，整枝扫描
+                void ScanMemory(IHardware hw)
+                {
+                    foreach (var s in hw.Sensors)
+                    {
+                        if (s.SensorType == SensorType.Temperature &&
+                            s.Value is float v && !float.IsNaN(v) && !float.IsInfinity(v) && v > 0f)
+                        {
+                            values.Add(v);
+                        }
+                    }
+                    foreach (var sub in hw.SubHardware) ScanMemory(sub);
+                }
+                foreach (var hw in _computer.Hardware)
+                {
+                    if (hw.HardwareType == HardwareType.Memory &&
+                        !SensorMap.Has(hw.Name, "virtual"))
+                    {
+                        ScanMemory(hw);
+                    }
+                }
+            }
+            else
+            {
+                // SSD / HDD: 按磁盘型号分类筛选
+                bool wantHdd = key == "HDD.Temp";
+                foreach (var hw in _computer.Hardware)
+                {
+                    if (hw.HardwareType != HardwareType.Storage) continue;
+                    if (DiskManager.IsHddName(hw.Name) != wantHdd) continue;
+
+                    var sensor = DiskManager.FindBestTempSensor(hw);
+                    if (sensor?.Value is float v && !float.IsNaN(v) && !float.IsInfinity(v) && v > 0f)
+                    {
+                        values.Add(v);
+                    }
+                }
+            }
+
+            return values;
+        }
+
+        private static float Max(List<float> values)
+        {
+            float max = float.MinValue;
+            foreach (var v in values) if (v > max) max = v;
+            return max;
+        }
+
+        private static float Avg(List<float> values)
+        {
+            double sum = 0;
+            foreach (var v in values) sum += v;
+            return (float)(sum / values.Count);
+        }
+
         public void ClearCache()
         {
             lock (_lock)
@@ -220,7 +355,13 @@ namespace LiteMonitor.src.SystemServices
                     _lastPrefCaseFan != _cfg.PreferredCaseFan ||
                     _lastPrefMoboTemp != _cfg.PreferredMoboTemp ||
                     _lastPrefDisk != _cfg.PreferredDisk ||
-                    _lastPrefNet != _cfg.PreferredNetwork)
+                    _lastPrefNet != _cfg.PreferredNetwork ||
+                    _lastPrefCpuTemp != _cfg.PreferredCpuTemp ||
+                    _lastPrefGpuTemp != _cfg.PreferredGpuTemp ||
+                    _lastPrefVramTemp != _cfg.PreferredVramTemp ||
+                    _lastPrefMemTemp != _cfg.PreferredMemTemp ||
+                    _lastPrefSsdTemp != _cfg.PreferredSsdTemp ||
+                    _lastPrefHddTemp != _cfg.PreferredHddTemp)
                 {
                     PreCacheAllSensors(_sensorMap);
                 }
@@ -333,6 +474,16 @@ namespace LiteMonitor.src.SystemServices
 
                     // 2. CPU.Temp
                     case "CPU.Temp":
+                        // ★★★ [新增] 用户绑定了 CPU 温度传感器时，优先读取绑定的传感器 ★★★
+                        if (IsManualTempBound(_cfg.PreferredCpuTemp) &&
+                            _manualSensorCache.TryGetValue("CPU.Temp", out var boundCpuT) &&
+                            boundCpuT.Value is float boundCpuVal && !float.IsNaN(boundCpuVal) && boundCpuVal > 0f)
+                        {
+                            _lastValidMap["CPU.Temp"] = boundCpuVal;
+                            result = boundCpuVal;
+                            break;
+                        }
+
                         result = _componentProcessor.GetCpuTemp();
                         if (result == null && _manualSensorCache.TryGetValue("CPU.Temp", out var fallbackT))
                         {
@@ -444,6 +595,13 @@ namespace LiteMonitor.src.SystemServices
                         {
                             result = ReadMoboTemperature(sMobo);
                         }
+                        break;
+
+                    // ★★★ [新增] 内存/SSD/HDD 分类温度 (单传感器/最高/平均) ★★★
+                    case "MEM.Temp":
+                    case "SSD.Temp":
+                    case "HDD.Temp":
+                        result = GetCategoryTempValue(key);
                         break;
 
                     case "FPS":

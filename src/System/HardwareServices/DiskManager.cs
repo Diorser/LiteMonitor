@@ -42,9 +42,15 @@ namespace LiteMonitor.src.SystemServices
                 (i.VisibleInPanel || i.VisibleInTaskbar) &&
                 i.Key.Equals(MakeTempKey(hw.Name), StringComparison.OrdinalIgnoreCase));
 
+            // ★★★ [新增] 聚合温度模式 (最高/平均) 下，同分类的所有磁盘都需要保持温度更新 ★★★
+            bool needClassScan = DiskManager.IsHddName(hw.Name)
+                ? cfg.HddTempDisplayMode != 0
+                : cfg.SsdTempDisplayMode != 0;
+
             if (!string.IsNullOrEmpty(cfg.PreferredDisk) && 
                 !hw.Name.Equals(cfg.PreferredDisk, StringComparison.OrdinalIgnoreCase) &&
-                !hasNamedTemp)
+                !hasNamedTemp &&
+                !needClassScan)
             {
                 return;
             }
@@ -56,7 +62,8 @@ namespace LiteMonitor.src.SystemServices
             bool isTarget = (_cachedDiskHw != null && hw == _cachedDiskHw) ||
                             (hw.Name == cfg.LastAutoDisk) ||
                             (hw.Name == cfg.PreferredDisk) ||
-                            hasNamedTemp;
+                            hasNamedTemp ||
+                            needClassScan;
             
             bool shouldUpdate = false;
             double idleMinutes = (DateTime.Now - _diskLastActiveTime[hw]).TotalMinutes;
@@ -260,6 +267,27 @@ namespace LiteMonitor.src.SystemServices
                 }
             }
             return best;
+        }
+
+        /// <summary>
+        /// ★★★ [新增] 根据磁盘型号判断是否为机械硬盘 (HDD) ★★★
+        /// 识别规则：名称包含 SSD/NVMe/M.2 视为固态；包含 HDD/机械/硬盘 视为机械；
+        /// 其余情况按固态处理 (机械盘型号多为 WDC/Seagate/Toshiba/HGST，无法逐一枚举时宁可不误报高温)。
+        /// </summary>
+        public static bool IsHddName(string? diskName)
+        {
+            if (string.IsNullOrWhiteSpace(diskName)) return false;
+
+            string name = diskName;
+            if (SensorMap.Has(name, "ssd") || SensorMap.Has(name, "nvme") ||
+                SensorMap.Has(name, "m.2") || SensorMap.Has(name, "flash")) return false;
+            if (SensorMap.Has(name, "hdd") || SensorMap.Has(name, "hard disk") ||
+                SensorMap.Has(name, "hard drive") || SensorMap.Has(name, "机械")) return true;
+
+            // 常见机械盘厂商/系列名兜底
+            return SensorMap.Has(name, "wdc") || SensorMap.Has(name, "seagate") ||
+                   SensorMap.Has(name, "hgst") || SensorMap.Has(name, "barracuda") ||
+                   SensorMap.Has(name, "ironwolf") || SensorMap.Has(name, "deskstar");
         }
 
         private float? ReadDiskSensor(IHardware hw, string key, Dictionary<string, float> lastValidMap, object syncLock)

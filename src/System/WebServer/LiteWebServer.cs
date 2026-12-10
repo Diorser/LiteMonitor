@@ -154,6 +154,8 @@ namespace LiteMonitor.src.WebServer
             writer.WriteString("ip", localIp);
             writer.WriteNumber("port", _currentRunningPort);
             writer.WriteString("uptime", (DateTime.Now - Process.GetCurrentProcess().StartTime).ToString(@"hh\:mm\:ss"));
+            writer.WriteString("ui", WebUiModes.Normalize(_cfg.WebUiMode));
+            writer.WriteNumber("refresh", Math.Clamp(_cfg.WebRefreshMs, 200, 1500));
             writer.WriteEndObject();
 
             // "items" array
@@ -254,6 +256,17 @@ namespace LiteMonitor.src.WebServer
             }
 
             writer.WriteEndArray();
+
+            // "perf" object —— 任务管理器「性能」风格界面所需数据
+            try
+            {
+                PerfSnapshotWriter.Write(writer);
+            }
+            catch
+            {
+                // 补充信息采集失败时不影响原版页面
+            }
+
             writer.WriteEndObject();
         }
     }

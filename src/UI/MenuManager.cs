@@ -11,6 +11,7 @@ using LiteMonitor.src.UI.Helpers;
 using System.Collections.Generic;
 using System.Diagnostics;
 using LiteMonitor.src.SystemServices.InfoService;
+using LiteMonitor.src.WebServer;
 
 namespace LiteMonitor
 {
@@ -148,6 +149,31 @@ namespace LiteMonitor
             // 将子项加入父菜单
             itemWeb.DropDownItems.Add(itemWebEnable);
             itemWeb.DropDownItems.Add(itemWebOpen);
+
+            // 3. 子项：网页界面风格 (任务管理器「性能」风格 / 原版看板)
+            var itemWebUi = new ToolStripMenuItem(LanguageManager.T("Menu.WebUiMode"));
+            var itemWebUiPerf = new ToolStripMenuItem(LanguageManager.T("Menu.WebUiPerf"))
+            {
+                Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Perf
+            };
+            var itemWebUiClassic = new ToolStripMenuItem(LanguageManager.T("Menu.WebUiClassic"))
+            {
+                Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Classic
+            };
+
+            void SetWebUi(string mode)
+            {
+                AppActions.ApplyWebUiMode(cfg, mode);
+                itemWebUiPerf.Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Perf;
+                itemWebUiClassic.Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Classic;
+            }
+
+            itemWebUiPerf.Click += (s, e) => SetWebUi(WebUiModes.Perf);
+            itemWebUiClassic.Click += (s, e) => SetWebUi(WebUiModes.Classic);
+
+            itemWebUi.DropDownItems.Add(itemWebUiPerf);
+            itemWebUi.DropDownItems.Add(itemWebUiClassic);
+            itemWeb.DropDownItems.Add(itemWebUi);
             // 将父菜单加入“显示模式”组 (或者您可以根据喜好移到 menu.Items.Add(itemWeb) 放到外层)
             modeRoot.DropDownItems.Add(itemWeb);
             

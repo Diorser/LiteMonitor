@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LiteMonitor.src.SystemServices;
 using LiteMonitor.src.SystemServices.InfoService;
 
 namespace LiteMonitor.src.Core
@@ -73,6 +74,9 @@ namespace LiteMonitor.src.Core
             if (key.StartsWith(Settings.MemoryTempKeyPrefix, StringComparison.OrdinalIgnoreCase))
                 return MetricType.Temperature;
 
+            // ★★★ [新增] 细分温度键必须先于 MEM/VRAM 判断 (否则会被识别为内存容量) ★★★
+            if (key.IndexOf("TEMP", StringComparison.OrdinalIgnoreCase) >= 0) return MetricType.Temperature;
+
             if (key.Equals("FPS", StringComparison.OrdinalIgnoreCase)) return MetricType.FPS;
             if (key.StartsWith("BAT", StringComparison.OrdinalIgnoreCase))
             {
@@ -86,7 +90,6 @@ namespace LiteMonitor.src.Core
                 key.IndexOf("VRAM", StringComparison.OrdinalIgnoreCase) >= 0) return MetricType.Memory;
 
             if (key.IndexOf("LOAD", StringComparison.OrdinalIgnoreCase) >= 0) return MetricType.Percent;
-            if (key.IndexOf("TEMP", StringComparison.OrdinalIgnoreCase) >= 0) return MetricType.Temperature;
             if (key.IndexOf("CLOCK", StringComparison.OrdinalIgnoreCase) >= 0) return MetricType.Frequency;
             if (key.IndexOf("POWER", StringComparison.OrdinalIgnoreCase) >= 0) return MetricType.Power;
             if (key.IndexOf("VOLTAGE", StringComparison.OrdinalIgnoreCase) >= 0) return MetricType.Voltage;
@@ -379,7 +382,7 @@ namespace LiteMonitor.src.Core
 
             return type switch
             {
-                MetricType.Temperature => (th.Temp.Warn, th.Temp.Crit),
+                MetricType.Temperature => GetTempThresholds(key, th),
                 MetricType.DataSpeed => key.StartsWith("NET") 
                     ? (key.IndexOf("UP", StringComparison.OrdinalIgnoreCase) >= 0 ? (th.NetUpMB.Warn, th.NetUpMB.Crit) : (th.NetDownMB.Warn, th.NetDownMB.Crit))
                     : (th.DiskIOMB.Warn, th.DiskIOMB.Crit),
@@ -387,6 +390,41 @@ namespace LiteMonitor.src.Core
                 MetricType.Percent => key.Equals("BAT.Percent", StringComparison.OrdinalIgnoreCase) ? (60, 20) : (th.Load.Warn, th.Load.Crit),
                 _ => (th.Load.Warn, th.Load.Crit)
             };
+        }
+
+        /// <summary>
+        /// ★★★ [新增] 细分温度阈值路由 ★★★
+        /// 根据监控项 Key 将温度分类到 CPU/GPU/显存/内存/SSD/HDD 各自的阈值。
+        /// </summary>
+        private static (double warn, double crit) GetTempThresholds(string key, ThresholdsSet th)
+        {
+            if (key.Equals("CPU.Temp", StringComparison.OrdinalIgnoreCase)) return (th.CpuTemp.Warn, th.CpuTemp.Crit);
+            if (key.Equals("GPU.Temp", StringComparison.OrdinalIgnoreCase)) return (th.GpuTemp.Warn, th.GpuTemp.Crit);
+            if (key.Equals("GPU.VRAM.Temp", StringComparison.OrdinalIgnoreCase)) return (th.VramTemp.Warn, th.VramTemp.Crit);
+
+            // 内存温度 (含多内存条 MEM.Temp@<名>)
+            if (key.Equals("MEM.Temp", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith(Settings.MemoryTempKeyPrefix, StringComparison.OrdinalIgnoreCase))
+                return (th.MemTemp.Warn, th.MemTemp.Crit);
+
+            // 绑定传感器专用键
+            if (key.Equals("SSD.Temp", StringComparison.OrdinalIgnoreCase)) return (th.SsdTemp.Warn, th.SsdTemp.Crit);
+            if (key.Equals("HDD.Temp", StringComparison.OrdinalIgnoreCase)) return (th.HddTemp.Warn, th.HddTemp.Crit);
+
+            // 磁盘温度：按磁盘型号区分 SSD/HDD
+            if (key.Equals("DISK.Temp", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith(DiskManager.TempKeyPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string diskName = key.StartsWith(DiskManager.TempKeyPrefix, StringComparison.OrdinalIgnoreCase)
+                    ? DiskManager.GetDiskNameFromTempKey(key)
+                    : Settings.Load().PreferredDisk;
+                return DiskManager.IsHddName(diskName)
+                    ? (th.HddTemp.Warn, th.HddTemp.Crit)
+                    : (th.SsdTemp.Warn, th.SsdTemp.Crit);
+            }
+
+            // 主板温度等未细分项沿用通用阈值
+            return (th.Temp.Warn, th.Temp.Crit);
         }
 
         /// <summary>

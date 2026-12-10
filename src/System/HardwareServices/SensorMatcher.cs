@@ -73,6 +73,8 @@ namespace LiteMonitor.src.SystemServices
             {
                 if (s.SensorType == SensorType.Load && (Has(name, "core") || Has(name, "d3d 3d"))) return "GPU.Load";
                 if (s.SensorType == SensorType.Temperature && (Has(name, "core") || Has(name, "hot spot") || Has(name, "soc") || Has(name, "vr"))) return "GPU.Temp";
+                // ★★★ [新增] 显存温度传感器 (NVIDIA 新驱动暴露 "GPU Memory" 温度) ★★★
+                if (s.SensorType == SensorType.Temperature && (Has(name, "memory") || Has(name, "vram"))) return "GPU.VRAM.Temp";
                 
                 // VRAM Logic (简化且准确)
                 // 1. 根据硬件规则判断是否应该优先找共享内存 (核显)
