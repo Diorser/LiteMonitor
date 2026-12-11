@@ -61,6 +61,7 @@ namespace LiteMonitor.src.WebServer
 
             string uptime = InfoService.Instance.GetValue("Uptime");
             writer.WriteString("uptime", string.IsNullOrEmpty(uptime) ? "" : uptime);
+            WriteNumber(writer, "uptimeSec", Environment.TickCount64 / 1000);
 
             WriteNumber(writer, "temp", Get(hw, "CPU.Temp"));
             WriteNumber(writer, "power", Get(hw, "CPU.Power"));
@@ -87,6 +88,9 @@ namespace LiteMonitor.src.WebServer
             WriteNumber(writer, "cached", d.CachedGB);
             WriteNumber(writer, "pagedPool", d.PagedPoolMB);
             WriteNumber(writer, "nonPagedPool", d.NonPagedPoolMB);
+            WriteNumber(writer, "modified", d.ModifiedGB);
+            WriteNumber(writer, "standby", d.StandbyGB);
+            WriteNumber(writer, "free", d.FreeGB);
 
             WriteNumber(writer, "load", Get(hw, "MEM.Load"));
             WriteNumber(writer, "speed", s.SpeedMHz);
@@ -166,11 +170,11 @@ namespace LiteMonitor.src.WebServer
 
                 bool isSystem = letter.Length > 0 && letter.Equals(systemLetter, StringComparison.OrdinalIgnoreCase);
                 writer.WriteBoolean("system", isSystem);
-                WriteNumber(writer, "pagefile", isSystem ? info.Disk.PageFileGB : null);
+                writer.WriteBoolean("pagefile", isSystem && info.Disk.HasPageFileOnSystem);
                 writer.WriteString("type", DiskType(entry.Name));
 
-                // LHM 传感器
-                double? active = null, read = null, write = null, temp = null;
+                // LHM 传感器（注意：Storage 的 Load 是「已用空间」，不能当活动时间）
+                double? read = null, write = null, temp = null;
                 if (entry.Lhm != null)
                 {
                     lock (hw!.SyncLock)
@@ -181,16 +185,11 @@ namespace LiteMonitor.src.WebServer
                             float v = sensor.Value.Value;
                             if (float.IsNaN(v) || float.IsInfinity(v)) continue;
 
+                            if (sensor.SensorType != SensorType.Throughput) continue;
+
                             string name = sensor.Name ?? "";
-                            if (sensor.SensorType == SensorType.Throughput)
-                            {
-                                if (Contains(name, "read")) read = v;
-                                else if (Contains(name, "write")) write = v;
-                            }
-                            else if (sensor.SensorType == SensorType.Load)
-                            {
-                                if (active == null || v > active) active = v;
-                            }
+                            if (Contains(name, "read")) read = v;
+                            else if (Contains(name, "write")) write = v;
                         }
 
                         var tempSensor = DiskManager.FindBestTempSensor(entry.Lhm);
@@ -198,8 +197,8 @@ namespace LiteMonitor.src.WebServer
                     }
                 }
 
-                // LHM 没有负载传感器时，用性能计数器按磁盘实例兜底
-                if (active == null) active = info.GetDiskActivePercent(entry.Index);
+                // 活动时间 = 100 - 空闲时间，取自 PhysicalDisk 性能计数器（与任务管理器口径一致）
+                double? active = info.GetDiskActivePercent(entry.Index);
 
                 WriteNumber(writer, "active", active);
                 WriteNumber(writer, "read", read);
@@ -280,6 +279,7 @@ namespace LiteMonitor.src.WebServer
                 writer.WriteString("desc", entry.Nic?.Description ?? entry.Lhm?.Name ?? "");
                 writer.WriteString("type", entry.Nic?.ConnectionType ?? "Ethernet");
                 writer.WriteString("ssid", entry.Nic?.Ssid ?? "");
+                writer.WriteString("host", SafeHostName());
                 WriteNumber(writer, "signal", entry.Nic?.SignalQuality);
                 writer.WriteString("ipv4", entry.Nic?.IPv4 ?? "");
                 writer.WriteString("ipv6", entry.Nic?.IPv6 ?? "");
@@ -318,6 +318,7 @@ namespace LiteMonitor.src.WebServer
         private static void WriteGpus(Utf8JsonWriter writer, HardwareMonitor? hw, TaskManagerInfoService info)
         {
             var drivers = info.GpuDrivers;
+            var meta = info.GpuMeta;
             var gpus = ListHardware(hw, HardwareScanner.IsGpuHardware);
 
             writer.WriteStartArray("gpus");
@@ -333,8 +334,17 @@ namespace LiteMonitor.src.WebServer
                 writer.WriteString("name", gpu.Name ?? "");
                 writer.WriteString("driver", MatchDriver(drivers, gpu.Name));
 
+                var gpuMeta = FindGpuMeta(meta, gpu.Name);
+                writer.WriteString("driverDate", gpuMeta?.DriverDate ?? "");
+                writer.WriteString("location", gpuMeta?.Location ?? "");
+
+                // 功耗曲线量程引用软件内「校准 → 功耗上限」
+                double powerMax = Settings.Load().RecordedMaxGpuPower;
+                WriteNumber(writer, "powerMax", powerMax > 0 ? powerMax : 300);
+
                 double? load = null, d3d = null, copy = null, vdec = null, venc = null, vramLoad = null;
                 double? vramUsed = null, vramTotal = null, temp = null, vramTemp = null;
+                double? sharedUsed = null, sharedTotal = null;
                 double? clock = null, power = null, fan = null;
 
                 lock (hw!.SyncLock)
@@ -351,18 +361,31 @@ namespace LiteMonitor.src.WebServer
                         switch (sensor.SensorType)
                         {
                             case SensorType.Load:
-                                if (Contains(name, "d3d 3d") || name.Equals("3D", StringComparison.OrdinalIgnoreCase)) d3d = v;
-                                else if (Contains(name, "copy")) copy = v;
-                                else if (Contains(name, "decode")) vdec = v;
-                                else if (Contains(name, "encode")) venc = v;
-                                else if (Contains(name, "memory")) vramLoad = v;
-                                else if (Contains(name, "core") || Contains(name, "gpu")) load = v;
+                            {
+                                // 必须精确匹配：LHM 还有 "GPU Bus"/"GPU Video Engine"/"D3D JPEG Decode" 等，
+                                // 用 Contains 会被它们覆盖，导致四个引擎数据错误
+                                string n = name.Trim();
+                                if (n.Equals("D3D 3D", StringComparison.OrdinalIgnoreCase)
+                                    || n.Equals("3D", StringComparison.OrdinalIgnoreCase)) d3d = MaxOf(d3d, v);
+                                else if (n.Equals("D3D Copy", StringComparison.OrdinalIgnoreCase)) copy = MaxOf(copy, v);
+                                else if (n.Equals("D3D Video Decode", StringComparison.OrdinalIgnoreCase)) vdec = MaxOf(vdec, v);
+                                else if (n.Equals("D3D Video Encode", StringComparison.OrdinalIgnoreCase)) venc = MaxOf(venc, v);
+                                else if (n.Equals("GPU Memory", StringComparison.OrdinalIgnoreCase)) vramLoad = v;
+                                else if (n.Equals("GPU Core", StringComparison.OrdinalIgnoreCase)) load = v;
                                 break;
+                            }
 
                             case SensorType.SmallData:
-                                if (Contains(name, "used")) vramUsed = v;
-                                else if (Contains(name, "total")) vramTotal = v;
+                            {
+                                // D3D Dedicated 才是任务管理器的「专用 GPU 内存」，
+                                // GPU Memory Used/Total 覆盖全部显存，只作兜底
+                                string n = name.Trim();
+                                if (n.Equals("D3D Dedicated Memory Used", StringComparison.OrdinalIgnoreCase)) vramUsed = v;
+                                else if (n.Equals("D3D Shared Memory Used", StringComparison.OrdinalIgnoreCase)) sharedUsed = v;
+                                else if (n.Equals("GPU Memory Total", StringComparison.OrdinalIgnoreCase)) vramTotal = v;
+                                else if (n.Equals("GPU Memory Used", StringComparison.OrdinalIgnoreCase) && vramUsed == null) vramUsed = v;
                                 break;
+                            }
 
                             case SensorType.Temperature:
                                 if (Contains(name, "memory") || Contains(name, "vram") || Contains(name, "junction"))
@@ -402,11 +425,13 @@ namespace LiteMonitor.src.WebServer
                 WriteNumber(writer, "load", load);
                 WriteNumber(writer, "d3d", d3d);
                 WriteNumber(writer, "copy", copy);
-                WriteNumber(writer, "vdec", vdec);
                 WriteNumber(writer, "venc", venc);
+                WriteNumber(writer, "vdec", vdec);
                 WriteNumber(writer, "vramLoad", vramLoad);
                 WriteNumber(writer, "vramUsed", vramUsed);
                 WriteNumber(writer, "vramTotal", vramTotal);
+                WriteNumber(writer, "sharedUsed", sharedUsed);
+                WriteNumber(writer, "sharedTotal", sharedTotal);
                 WriteNumber(writer, "temp", temp);
                 WriteNumber(writer, "vramTemp", vramTemp);
                 WriteNumber(writer, "clock", clock);
@@ -416,6 +441,27 @@ namespace LiteMonitor.src.WebServer
             }
 
             writer.WriteEndArray();
+        }
+
+        private static TaskManagerInfoService.GpuMetaInfo? FindGpuMeta(
+            Dictionary<string, TaskManagerInfoService.GpuMetaInfo> meta, string gpuName)
+        {
+            if (meta.Count == 0 || string.IsNullOrEmpty(gpuName)) return null;
+
+            foreach (var kv in meta)
+            {
+                if (kv.Key.Equals(gpuName, StringComparison.OrdinalIgnoreCase)) return kv.Value;
+            }
+            foreach (var kv in meta)
+            {
+                if (Contains(kv.Key, gpuName) || Contains(gpuName, kv.Key)) return kv.Value;
+            }
+            return null;
+        }
+
+        private static string SafeHostName()
+        {
+            try { return Environment.MachineName; } catch { return ""; }
         }
 
         private static string MatchDriver(Dictionary<string, string> drivers, string gpuName)
@@ -457,6 +503,10 @@ namespace LiteMonitor.src.WebServer
         private static bool Contains(string source, string keyword)
             => !string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(keyword) &&
                source.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        // 同名传感器可能有多实例（如两个 D3D Copy），取最大值
+        private static double? MaxOf(double? current, float candidate)
+            => current.HasValue && current.Value >= candidate ? current : candidate;
 
         private static double? Get(HardwareMonitor? hw, string key)
         {

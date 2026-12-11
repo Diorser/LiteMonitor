@@ -9,5 +9,7 @@
   <ItemGroup>
     <Compile Include="核验程序.cs.txt" />
     <Compile Include="../../src/System/WebServer/WebSessionManager.cs" Link="实际服务端.cs" />
+    <Compile Include="../../src/System/WebServer/WebUiModes.cs" Link="界面模式.cs" />
+    <Compile Include="../../src/System/WebServer/PerfPageContent.cs" Link="性能页.cs" />
   </ItemGroup>
 </Project>

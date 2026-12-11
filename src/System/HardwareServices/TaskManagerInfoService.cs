@@ -53,6 +53,7 @@ namespace LiteMonitor.src.SystemServices
             public double? CapacityGB { get; set; }
             public double? FormattedGB { get; set; }
             public double? PageFileGB { get; set; }
+            public bool HasPageFileOnSystem { get; set; }
             public string MediaType { get; set; } = "";
         }
 
@@ -91,6 +92,18 @@ namespace LiteMonitor.src.SystemServices
             public double? CachedGB { get; set; }
             public double? PagedPoolMB { get; set; }
             public double? NonPagedPoolMB { get; set; }
+            // 内存组合（使用中 / 已修改 / 待机 / 可用）
+            public double? ModifiedGB { get; set; }
+            public double? StandbyGB { get; set; }
+            public double? FreeGB { get; set; }
+        }
+
+        /// <summary>单张显卡的 WMI 静态信息。</summary>
+        public sealed class GpuMetaInfo
+        {
+            public string DriverVersion { get; set; } = "";
+            public string DriverDate { get; set; } = "";
+            public string Location { get; set; } = "";
         }
 
         /// <summary>物理磁盘拓扑（用于「磁盘 N (X:)」的自动识别）。</summary>
@@ -130,6 +143,7 @@ namespace LiteMonitor.src.SystemServices
         private GpuStaticInfo _gpu = new GpuStaticInfo();
         private List<DiskTopologyItem> _diskTopology = new();
         private Dictionary<string, string> _gpuDrivers = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, GpuMetaInfo> _gpuMeta = new(StringComparer.OrdinalIgnoreCase);
         private List<NicInfo> _nics = new();
 
         private volatile ProcessCounts _processes = new ProcessCounts();
@@ -143,12 +157,18 @@ namespace LiteMonitor.src.SystemServices
         private PerformanceCounter? _pagedPoolCounter;
         private PerformanceCounter? _nonPagedPoolCounter;
         private PerformanceCounter? _diskResponseCounter;
+        private PerformanceCounter? _modifiedCounter;
+        private PerformanceCounter? _freeCounter;
+        private PerformanceCounter? _standbyCounter;
         private DateTime _lastCounterRead = DateTime.MinValue;
         private readonly object _counterLock = new object();
         private double? _cachedGB;
         private double? _pagedPoolMB;
         private double? _nonPagedPoolMB;
         private double? _diskResponseMs;
+        private double? _modifiedGB;
+        private double? _freeGB;
+        private double? _standbyGB;
 
         private TaskManagerInfoService() { }
 
@@ -189,6 +209,7 @@ namespace LiteMonitor.src.SystemServices
         public GpuStaticInfo Gpu { get { lock (_staticLock) return _gpu; } }
         public List<DiskTopologyItem> DiskTopology { get { lock (_staticLock) return _diskTopology; } }
         public Dictionary<string, string> GpuDrivers { get { lock (_staticLock) return _gpuDrivers; } }
+        public Dictionary<string, GpuMetaInfo> GpuMeta { get { lock (_staticLock) return _gpuMeta; } }
         public List<NicInfo> Nics { get { lock (_staticLock) return _nics; } }
         public ProcessCounts Processes => _processes;
 
@@ -202,7 +223,7 @@ namespace LiteMonitor.src.SystemServices
             var disk = ReadDiskStatic();
             var gpu = ReadGpuStatic();
             var topology = ReadDiskTopology();
-            var drivers = ReadGpuDrivers();
+            var meta = ReadGpuMeta();
 
             lock (_staticLock)
             {
@@ -211,7 +232,8 @@ namespace LiteMonitor.src.SystemServices
                 _disk = disk;
                 _gpu = gpu;
                 _diskTopology = topology;
-                _gpuDrivers = drivers;
+                _gpuMeta = meta;
+                _gpuDrivers = meta.ToDictionary(kv => kv.Key, kv => kv.Value.DriverVersion, StringComparer.OrdinalIgnoreCase);
             }
 
             RefreshNetwork();
@@ -272,25 +294,61 @@ namespace LiteMonitor.src.SystemServices
             return list;
         }
 
-        /// <summary>所有显卡的驱动版本（按型号名匹配）。</summary>
-        private static Dictionary<string, string> ReadGpuDrivers()
+        /// <summary>所有显卡的驱动版本 / 日期 / 物理位置（按型号名匹配）。</summary>
+        private static Dictionary<string, GpuMetaInfo> ReadGpuMeta()
         {
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var map = new Dictionary<string, GpuMetaInfo>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                using var searcher = new ManagementObjectSearcher("SELECT Name, DriverVersion FROM Win32_VideoController");
+                using var searcher = new ManagementObjectSearcher("SELECT Name, DriverVersion, DriverDate FROM Win32_VideoController");
                 foreach (ManagementObject obj in searcher.Get())
                 {
                     using (obj)
                     {
                         string name = (obj["Name"] as string ?? "").Trim();
                         if (string.IsNullOrEmpty(name)) continue;
-                        map[name] = (obj["DriverVersion"] as string ?? "").Trim();
+
+                        map[name] = new GpuMetaInfo
+                        {
+                            DriverVersion = (obj["DriverVersion"] as string ?? "").Trim(),
+                            DriverDate = FormatWmiDate(obj["DriverDate"] as string)
+                        };
                     }
                 }
             }
             catch { }
+
+            // 物理位置（PCI 总线 x、设备 y、功能 z）
+            try
+            {
+                using var searcher = new ManagementObjectSearcher(
+                    "SELECT Name, LocationInformation FROM Win32_PnPEntity WHERE PNPClass='Display'");
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    using (obj)
+                    {
+                        string name = (obj["Name"] as string ?? "").Trim();
+                        string location = (obj["LocationInformation"] as string ?? "").Trim();
+                        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(location)) continue;
+
+                        if (map.TryGetValue(name, out var meta)) meta.Location = location;
+                    }
+                }
+            }
+            catch { }
+
             return map;
+        }
+
+        private static string FormatWmiDate(string? raw)
+        {
+            if (string.IsNullOrEmpty(raw) || raw.Length < 8) return "";
+            if (DateTime.TryParseExact(raw.Substring(0, 8), "yyyyMMdd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            {
+                return date.Year + "/" + date.Month + "/" + date.Day;
+            }
+            return "";
         }
 
         private static CpuStaticInfo ReadCpuStatic()
@@ -472,10 +530,20 @@ namespace LiteMonitor.src.SystemServices
             try
             {
                 double pageFileMB = 0;
-                using var searcher = new ManagementObjectSearcher("SELECT AllocatedBaseSize FROM Win32_PageFileUsage");
+                string systemDrive = "";
+                try { systemDrive = (System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "").TrimEnd('\\'); } catch { }
+
+                using var searcher = new ManagementObjectSearcher("SELECT Name, AllocatedBaseSize FROM Win32_PageFileUsage");
                 foreach (ManagementObject obj in searcher.Get())
                 {
-                    using (obj) pageFileMB += ReadInt(obj, "AllocatedBaseSize") ?? 0;
+                    using (obj)
+                    {
+                        pageFileMB += ReadInt(obj, "AllocatedBaseSize") ?? 0;
+
+                        string path = (obj["Name"] as string ?? "").Trim();
+                        if (systemDrive.Length > 0 && path.StartsWith(systemDrive, StringComparison.OrdinalIgnoreCase))
+                            info.HasPageFileOnSystem = true;
+                    }
                 }
                 if (pageFileMB > 0) info.PageFileGB = pageFileMB / 1024.0;
             }
@@ -725,6 +793,9 @@ namespace LiteMonitor.src.SystemServices
             info.CachedGB = _cachedGB;
             info.PagedPoolMB = _pagedPoolMB;
             info.NonPagedPoolMB = _nonPagedPoolMB;
+            info.ModifiedGB = _modifiedGB;
+            info.FreeGB = _freeGB;
+            info.StandbyGB = _standbyGB;
             return info;
         }
 
@@ -801,12 +872,21 @@ namespace LiteMonitor.src.SystemServices
 
                 if (!_diskActiveCounters.TryGetValue(index, out var activeCounter) || activeCounter == null)
                 {
-                    activeCounter = CreateCounter("PhysicalDisk", "% Disk Time", instance);
+                    // 活动时间 = 100 - 空闲时间（与任务管理器一致；% Disk Time 会重复计数、超过 100%）
+                    activeCounter = CreateCounter("PhysicalDisk", "% Idle Time", instance);
                     _diskActiveCounters[index] = activeCounter;
                 }
 
-                double? active = SafeRead(activeCounter);
-                _diskActiveValues[index] = active.HasValue ? Math.Min(100.0, active.Value) : null;
+                double? idle = SafeRead(activeCounter);
+                if (idle.HasValue)
+                {
+                    double active = 100.0 - idle.Value;
+                    _diskActiveValues[index] = Math.Max(0, Math.Min(100.0, active));
+                }
+                else
+                {
+                    _diskActiveValues[index] = null;
+                }
             }
         }
 
@@ -821,6 +901,19 @@ namespace LiteMonitor.src.SystemServices
                 if (_pagedPoolCounter == null) _pagedPoolCounter = CreateCounter("Memory", "Pool Paged Bytes");
                 if (_nonPagedPoolCounter == null) _nonPagedPoolCounter = CreateCounter("Memory", "Pool Nonpaged Bytes");
                 if (_diskResponseCounter == null) _diskResponseCounter = CreateCounter("PhysicalDisk", "Avg. Disk sec/Transfer", "_Total");
+
+                if (_modifiedCounter == null) _modifiedCounter = CreateCounter("Memory", "Modified Page List Bytes");
+                if (_freeCounter == null) _freeCounter = CreateCounter("Memory", "Free & Zero Page List Bytes");
+                if (_standbyCounter == null) _standbyCounter = CreateCounter("Memory", "Standby Cache Normal Priority Bytes");
+
+                double? modified = SafeRead(_modifiedCounter);
+                _modifiedGB = modified.HasValue ? modified.Value / 1073741824.0 : null;
+
+                double? free = SafeRead(_freeCounter);
+                _freeGB = free.HasValue ? free.Value / 1073741824.0 : null;
+
+                double? standby = SafeRead(_standbyCounter);
+                _standbyGB = standby.HasValue ? standby.Value / 1073741824.0 : null;
 
                 double? cache = SafeRead(_cacheBytesCounter);
                 _cachedGB = cache.HasValue ? cache.Value / 1073741824.0 : null;
@@ -910,6 +1003,9 @@ namespace LiteMonitor.src.SystemServices
             try { _pagedPoolCounter?.Dispose(); } catch { }
             try { _nonPagedPoolCounter?.Dispose(); } catch { }
             try { _diskResponseCounter?.Dispose(); } catch { }
+            try { _modifiedCounter?.Dispose(); } catch { }
+            try { _freeCounter?.Dispose(); } catch { }
+            try { _standbyCounter?.Dispose(); } catch { }
         }
     }
 }

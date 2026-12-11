@@ -51,6 +51,9 @@ namespace LiteMonitor
     public class Settings
     {
         public string WebServerPassword { get; set; } = "";
+        public string WebUiMode { get; set; } = "perf";
+        public int WebRefreshMs { get; set; } = 1000;
+        public void Save() { }
         public static Settings Load() => new();
     }
 }
