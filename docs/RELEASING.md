@@ -31,7 +31,9 @@
 
 ## 构建与产物
 
-使用 .NET 8 最新稳定 SDK，`global.json` 限定在 8.0 系列并接受服务更新；NuGet 依赖及内容哈希由各项目 `packages.lock.json` 锁定，CI 以 locked mode 还原并缓存 NuGet。GitHub 官方 Actions 固定到完整提交 SHA。源码编译启用确定性构建、CI 路径映射；ZIP 时间戳固定为源码提交日期。SDK、运行时服务补丁或 runner 镜像变化仍可能改变二进制，因此跨环境不承诺 ZIP 逐字节相同。
+本地和 Actions 共用 `global.json` 指定的精确 SDK 版本。CI 自动安装该版本，按各项目的 `packages.lock.json` 锁定还原并缓存 NuGet。Updater 单文件发布会隐式引用 SDK 指定的 `Microsoft.NET.ILLink.Tasks`。升级 SDK 时一起更新 `global.json` 和受影响的锁文件，再用默认锁定模式验证，避免 NU1004。日常发版无需改动这些文件。
+
+GitHub 官方 Actions 固定到完整提交 SHA。源码编译启用确定性构建、CI 路径映射，ZIP 时间戳固定为源码提交日期。构建环境变化仍可能改变二进制，因此跨环境不承诺 ZIP 逐字节相同。
 
 正式主程序为 `win-x64`、Release、self-contained、多文件发布，不裁剪 WinForms 或反射依赖。Updater 从解决方案中的源码单独发布为包含运行时的单文件 EXE，放在 `resources/LiteMonitor.Updater.exe`，不使用仓库旧预编译文件。FPS、驱动安装器与驱动包位于既有代码使用的 `resources` 根目录；图像由 `.resx` 嵌入。
 
