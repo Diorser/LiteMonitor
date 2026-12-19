@@ -95,8 +95,8 @@ namespace LiteMonitor.src.UI.SettingsPage
 
             if (hideMain && hideTray && !showBar)
             {
-                MessageBox.Show("为了防止程序无法唤出，不能同时隐藏 [主界面]、[托盘图标] 和 [任务栏]。", 
-                                "安全警告", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(LanguageManager.T("UI.AllHiddenWarning"),
+                                LanguageManager.T("UI.SecurityWarningTitle"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 
                 if (chkHideMain != null) chkHideMain.Checked = false;
                 if (chkHideTray != null) chkHideTray.Checked = false;

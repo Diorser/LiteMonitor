@@ -23,7 +23,7 @@ namespace LiteMonitor.src.WebServer
 
         public const string IndexHtml = @"
 <!DOCTYPE html>
-<html lang='zh-CN'>
+<html lang='{{LANG}}'>
 <head>
     <meta charset='UTF-8'>
     <meta name='viewport' content='width=device-width, initial-scale=1.0'>
@@ -37,7 +37,7 @@ namespace LiteMonitor.src.WebServer
             --text-main: #f4f4f5;
             --text-sub: #71717a;
             
-            /* 基础三色 */
+            /* Base status colors */
             --c-0: #10b981; /* Green */
             --c-1: #f59e0b; /* Orange */
             --c-2: #ef4444; /* Red */
@@ -46,7 +46,7 @@ namespace LiteMonitor.src.WebServer
         body { 
             margin: 0; padding: 20px; 
             background: var(--bg); color: var(--text-main); 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Segoe UI', Roboto, 'Microsoft YaHei UI', sans-serif;
         }
 
         /* --- Header --- */
@@ -88,15 +88,15 @@ namespace LiteMonitor.src.WebServer
         /* --- Card --- */
         .card {
             background: var(--card); 
-            border: 1px solid var(--border); /* 始终保持基础边框，不再变色 */
+            border: 1px solid var(--border); /* Keep base border color */
             border-radius: 16px; padding: 24px;
             display: flex; flex-direction: column; gap: 20px;
             position: relative; overflow: hidden;
             box-shadow: 0 4px 20px rgba(0,0,0,0.2);
-            /* 移除 transition border-color，因为不再改边框 */
+            /* No border-color transition */
         }
         
-        /* 顶部彩色条：指示颜色的主要元素 */
+        /* Top accent bar */
         .card::before {
             content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
             background: var(--card-color, var(--border));
@@ -150,7 +150,7 @@ namespace LiteMonitor.src.WebServer
             font-weight: 700; 
             font-size: 1.3rem; 
             color: var(--item-color, #fff);
-            white-space: nowrap; /* 增加这一行 */
+            white-space: nowrap;
         }
         .d-unit { font-size: 1rem; color: var(--text-sub); font-weight: normal; margin-left: 2px; }
         
@@ -171,7 +171,7 @@ namespace LiteMonitor.src.WebServer
         .full-width { grid-column: 1 / -1; }
         .layout-dash { 
             display: grid; 
-            /* PC端优化：增加最小宽度到 200px，防止内容挤压换行 */
+            /* Desktop layout: min 200px per tile */
             grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
             gap: 16px; 
             align-items: stretch;
@@ -180,24 +180,24 @@ namespace LiteMonitor.src.WebServer
             display: flex; flex-direction: column; 
             background: rgba(255,255,255,0.03); 
             padding: 12px 15px; border-radius: 10px;
-            /* 移除固定宽度，交给 Grid 控制 */
+            /* Width managed by Grid */
             border: 1px solid var(--border);
             overflow: hidden;
         }
         .dash-lbl { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 6px; letter-spacing: 0.5px; }
         .dash-val { 
-            /* 字体大小自适应：最小 0.9rem，最大 1.2rem */
+            /* Responsive font size */
             font-size: clamp(0.9rem, 3.5vw, 1.2rem); 
             color: var(--text-main); font-weight: 600; 
-            /* ★★★ 修复：DASH 值包含中文，使用微软雅黑优化显示 ★★★ */
-            font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
-            /* ★★★ 修复：防止数字/单词被强制截断，允许在必要时换行 ★★★ */
+            /* Multilingual font stack */
+            font-family: 'Segoe UI', Roboto, 'Microsoft YaHei UI', sans-serif;
+            /* Wrap only when needed */
             white-space: pre-wrap; 
-            word-break: break-word; /* 单词完整时不拆分 */
-            overflow-wrap: anywhere; /* 只有长字符串（如IP）放不下才强制拆分 */
+            word-break: break-word;
+            overflow-wrap: anywhere;
             line-height: 1.2;
         }
-        /* ★★★ 修复：DASH 监控项变色 (同步主界面) ★★★ */
+        /* DASH item status colors */
          .dash-val.is-0 { color: var(--c-0); } /* Normal (Green) */
          .dash-val.is-1 { color: var(--c-1); }
          .dash-val.is-2 { color: var(--c-2); }
@@ -222,7 +222,7 @@ namespace LiteMonitor.src.WebServer
         /* Card Status (Top Bar Color) */
         .cs-0 { --card-color: var(--c-0); }
         .cs-1 { --card-color: var(--c-1); }
-        /* 【修复】红色告警使用呼吸灯光效，而不是改边框 */
+        /* Critical alert glow animation */
         .cs-2 { --card-color: var(--c-2); animation: glow-pulse 2s infinite; }
         
         /* Item Status (Values & Bars) */
@@ -230,10 +230,10 @@ namespace LiteMonitor.src.WebServer
         .is-1 { --item-color: var(--c-1); }
         .is-2 { --item-color: var(--c-2); }
 
-        /* 【核心修复】呼吸光晕动画：只改变 box-shadow，不改变 border-color */
+        /* Pulse box-shadow without altering border color */
         @keyframes glow-pulse {
             0% { box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
-            50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.25); } /* 红色柔和光晕 */
+            50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.25); }
             100% { box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
         }
 
@@ -242,23 +242,22 @@ namespace LiteMonitor.src.WebServer
             .sys-info { justify-content: flex-start; width: 100%; font-size: 0.8rem; }
             .dashboard { grid-template-columns: 1fr; padding: 10px; }
             
-            /* 强制保持左右布局，并缩小圆环比例 */
+            /* Compact ring layout on mobile */
             .layout-std { flex-direction: row; gap: 15px; align-items: center; }
-            .ring-wrap { width: 100px; height: 100px; } /* 手机端缩小圆环 */
+            .ring-wrap { width: 100px; height: 100px; }
             .rd-val { font-size: 1.5rem; }
             .rd-name { font-size: 0.9rem; margin-top: 5px; }
             .ring-container { flex-shrink: 0; }
 
-            /* ★★★ DASH 手机端优化：强制双列 ★★★ */
+            /* Two-column DASH grid on mobile */
             .layout-dash {
-                /* 强制一行两列，平分宽度，确保至少显示两个 */
                 grid-template-columns: repeat(2, 1fr);
                 gap: 8px;
             }
             .dash-item {
-                padding: 8px 10px; /* 减小内边距 */
+                padding: 8px 10px;
             }
-            .dash-lbl { font-size: 0.75rem; } /* 稍微缩小标签字体 */
+            .dash-lbl { font-size: 0.75rem; }
         }
     </style>
 </head>
@@ -268,8 +267,8 @@ namespace LiteMonitor.src.WebServer
         <div class='brand'><span>⚡</span>Lite<span>Monitor</span></div>
         <div class='sys-info'>
             <div class='tag'><b>IP</b> <span id='sys-ip'>--</span></div>
-            <div class='tag'><b>RUNTIME</b> <span id='sys-uptime'>--</span></div>
-            <div id='btn-auth' class='tag' style='cursor:pointer;display:none' onclick='showAuth()' title='输入密码 / Enter Password'><b>AUTH</b> <span>🔒</span></div>
+            <div class='tag'><b id='lbl-runtime'>RUNTIME</b> <span id='sys-uptime'>--</span></div>
+            <div id='btn-auth' class='tag' style='cursor:pointer;display:none' onclick='showAuth()'><b>AUTH</b> <span>🔒</span></div>
              <div class='tag'>
                 <div id='status-dot' style='width:8px; height:8px; border-radius:50%; background:var(--text-sub); margin-right:6px;'></div>
                 <span id='status-text' style='font-weight:700; font-size:0.8rem;'>--</span>
@@ -281,13 +280,20 @@ namespace LiteMonitor.src.WebServer
 
     <div id='auth-modal' class='modal-overlay'>
         <div class='modal'>
-            <h3>访问密码 / Password</h3>
-            <input type='password' id='pwd-input' class='inp' placeholder='输入密码 / Enter Password...' />
-            <button class='btn' onclick='savePwd()'>连接 / Connect</button>
+            <h3 id='auth-title'>Password</h3>
+            <input type='password' id='pwd-input' class='inp' placeholder='Enter password...' />
+            <button id='auth-btn' class='btn' onclick='savePwd()'>Connect</button>
         </div>
     </div>
 
     <script>
+        const I18N = {{WEB_I18N}};
+        document.getElementById('lbl-runtime').innerText = I18N.runtime;
+        document.getElementById('btn-auth').title = I18N.authBtnTitle;
+        document.getElementById('auth-title').innerText = I18N.authTitle;
+        document.getElementById('pwd-input').placeholder = I18N.authPlaceholder;
+        document.getElementById('auth-btn').innerText = I18N.authConnect;
+
         let pwd = localStorage.getItem('ws_pwd') || '';
         const AUTH_REQUIRED = {{AUTH_REQUIRED}};
         const board = document.getElementById('board');
@@ -300,6 +306,7 @@ namespace LiteMonitor.src.WebServer
         const cards = {};
         const statusDot = document.getElementById('status-dot');
         const statusText = document.getElementById('status-text');
+        statusText.innerText = I18N.connecting;
         let ws = null;
         let reconnectTimer = null;
         
@@ -317,17 +324,17 @@ namespace LiteMonitor.src.WebServer
             const inp = document.getElementById('pwd-input');
             const newPwd = inp.value;
             
-            // 验证密码
+            // Verify password
             if (AUTH_REQUIRED) {
                 try {
                     const res = await fetch('/api/snapshot?pwd=' + encodeURIComponent(newPwd));
                     if (res.status === 401) {
-                        // 密码错误：抖动 + 清空
+                        // Wrong password: shake + clear
                         inp.classList.remove('error');
                         void inp.offsetWidth; // trigger reflow
                         inp.classList.add('error');
                         inp.value = '';
-                        inp.placeholder = '密码错误 / Wrong Password';
+                        inp.placeholder = I18N.authWrong;
                         return;
                     }
                 } catch(e) { 
@@ -352,7 +359,7 @@ namespace LiteMonitor.src.WebServer
 
             ws.onopen = () => {
                 statusDot.style.background = 'var(--c-0)';
-                statusText.innerText = 'LIVE';
+                statusText.innerText = I18N.live;
                 if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
             };
 
@@ -369,7 +376,7 @@ namespace LiteMonitor.src.WebServer
 
             ws.onclose = () => {
                 statusDot.style.background = 'var(--c-2)';
-                statusText.innerText = 'OFFLINE';
+                statusText.innerText = I18N.offline;
                 ws = null;
                 
                 const handleReconnect = () => {
@@ -403,7 +410,7 @@ namespace LiteMonitor.src.WebServer
             items.forEach(i => {
                 const gid = i.gid || 'OTHER';
                 if (!groups[gid]) {
-                    // ★★★ 修复：读取后端传回的 gidx 用于 CSS 排序 ★★★
+                    // Use gidx from backend for CSS flex/grid ordering
                     groups[gid] = { name: i.gn, core: null, subs: [], maxSts: 0, gidx: (i.gidx !== undefined ? i.gidx : 999) };
                     orderList.push(gid);
                 }
@@ -411,12 +418,10 @@ namespace LiteMonitor.src.WebServer
                 if (i.primary && i.sts > groups[gid].maxSts) groups[gid].maxSts = i.sts;
 
                 const isBigMode = ['NET', 'DISK', 'DATA'].includes(gid);
-                // [Fix] 判定核心指标 (Core/Ring) 的逻辑
-                // 之前只通过 'Load' 关键字判断，但首次渲染时可能因为数据不全或其他原因导致误判
-                // 这里增强判断逻辑：如果是 CPU/GPU/MEM 组，且是负载/使用率相关的项，则视为核心项
+                // Core metric (ring gauge) detection
                 const isLoad = (i.k.includes('Load') || (i.u.includes('%') && !i.k.includes('Fan'))) && !i.k.includes('Fan');
                 
-                // 确保只有特定的组才会有圆环 (Standard Layout)
+                // Standard ring layout only applies to non-Big, non-DASH groups
                 const isStdLayout = !isBigMode && gid !== 'DASH';
 
                 if (isStdLayout && isLoad && !groups[gid].core) {
@@ -426,30 +431,24 @@ namespace LiteMonitor.src.WebServer
                 }
             });
 
-            // ★★★ 核心修复：确保 DASH 组始终在最上方 (现在使用 CSS order，这里不再需要手动调整 orderList) ★★★
-            // const dashIdx = orderList.indexOf('DASH');
-            // if (dashIdx > -1) { ... }
-
             orderList.forEach(gid => {
                 const grp = groups[gid];
                 const isBig = ['NET', 'DISK', 'DATA'].includes(gid);
-                const isDash = gid === 'DASH'; // 识别 DASH 组
+                const isDash = gid === 'DASH';
 
                 if (!cards[gid]) {
                     const div = document.createElement('div');
                     
-                    // ★★★ 核心修复：应用 CSS order 属性，彻底解决乱序问题 ★★★
+                    // Apply CSS order
                     div.style.order = isDash ? -999 : grp.gidx;
 
                     let content = '';
                     if (isDash) {
-                        // DASH 布局
                         content = `<div class='layout-dash' id='dash-${gid}'></div>`;
                     } else if (isBig) {
                         content = `<div class='layout-big' id='big-${gid}'></div>`;
                     } else {
-                        // [Fix] 无论当前是否有核心数据，Standard 布局都强制渲染圆环容器
-                        // 这样即使数据晚到，DOM 结构也是完整的，后续 update 时能找到元素
+                        // Render ring container up front so late data still binds cleanly
                         const ringHtml = `
                             <div class='ring-container'>
                                 <div class='ring-wrap' id='rw-${gid}' style='opacity:${grp.core ? 1 : 0}'>
@@ -471,14 +470,14 @@ namespace LiteMonitor.src.WebServer
                     div.innerHTML = `<div class='card-head'>${grp.name}</div>${content}`;
                     board.appendChild(div);
                     
-                    // ★★★ DASH 全宽显示 ★★★
+                    // Full width for DASH group
                     if (isDash) div.className = 'card full-width';
 
                     cards[gid] = { 
                         el: div, isBig, isDash,
                         cont: isDash ? div.querySelector(`#dash-${gid}`) : (isBig ? div.querySelector(`#big-${gid}`) : div.querySelector(`#list-${gid}`)),
                         rows: {},
-                        // [Fix] 始终绑定 DOM 引用，防止后续数据到达时找不到元素
+                        // Keep DOM references even if core metric arrives later
                         core: isDash || isBig ? null : { 
                             wrap: div.querySelector(`#rw-${gid}`),
                             p: div.querySelector(`#rp-${gid}`), 
@@ -489,11 +488,8 @@ namespace LiteMonitor.src.WebServer
                     };
                 }
 
-                // 更新样式
+                // Update card status class
                 if (!isDash) cards[gid].el.className = `card cs-${grp.maxSts}`;
-                
-                // ★★★ 修复：强制排序 (不再需要，CSS order 已接管) ★★★
-                // board.appendChild(cards[gid].el);
 
                 const cObj = cards[gid];
 
@@ -514,15 +510,13 @@ namespace LiteMonitor.src.WebServer
                             };
                             r = cObj.rows[item.k];
                         }
-                        // 更新数值
+                        // Update value
                         let valStr = item.v;
                         if (item.u && item.u !== '') valStr += ' ' + item.u;
                         if (r.v.innerText !== valStr) r.v.innerText = valStr;
                         
-                        // ★★★ 修复：应用颜色状态 (is-0, is-1, is-2) ★★★
-                        // 先移除旧的状态类
+                        // Apply status color class (is-0, is-1, is-2)
                         r.v.classList.remove('is-0', 'is-1', 'is-2');
-                        // 添加新的状态类 (如果 sts >= 0)
                         if (item.sts >= 0) r.v.classList.add(`is-${item.sts}`);
 
                      });
@@ -550,10 +544,9 @@ namespace LiteMonitor.src.WebServer
                         if (r.u.innerText !== item.u) r.u.innerText = item.u;
                     });
                 } else {
-                    // [Fix] 渲染或更新 Core Ring 数据
-                    // 如果之前 core 是隐藏的（因为首次加载时没数据），现在有数据了就显示出来
+                    // Render or update Core Ring data
                     if (grp.core && cObj.core) {
-                        cObj.core.wrap.style.opacity = '1'; // 确保显示
+                        cObj.core.wrap.style.opacity = '1';
                         cObj.core.wrap.className = `ring-wrap is-${grp.core.sts}`;
                         cObj.core.v.innerText = grp.core.v;
                         cObj.core.u.innerText = grp.core.u;

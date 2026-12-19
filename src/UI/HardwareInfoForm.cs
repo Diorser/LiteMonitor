@@ -17,13 +17,9 @@ namespace LiteMonitor.src.UI
         private Panel _headerPanel;
          private TextBox _searchInput;
         
-        private Settings _settings = Settings.Load();
-        
-        private string T(string en, string zh) => _settings.Language.ToLower().StartsWith("zh") ? zh : en; 
-
         public HardwareInfoForm()
         {
-            this.Text = T("LiteMonitor - Hardware Info", "LiteMonitor - 系统硬件详情");
+            this.Text = LanguageManager.T("HardwareInfo.Title");
             this.Size = new Size(UIUtils.S(600), UIUtils.S(750)); // 稍微加宽一点
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.White;
@@ -35,7 +31,7 @@ namespace LiteMonitor.src.UI
                 Dock = DockStyle.Fill, 
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Microsoft YaHei UI", 9f), 
-                PlaceholderText = T("Search sensor name...", "搜索传感器名称...") 
+                PlaceholderText = LanguageManager.T("HardwareInfo.SearchPlaceholder") 
             };
             _searchInput.TextChanged += (s, e) => RebuildTree(_searchInput.Text.Trim());
             pnlToolbar.Controls.Add(_searchInput);
@@ -51,13 +47,13 @@ namespace LiteMonitor.src.UI
             var cms = new ContextMenuStrip();
             
             // 1. 定义菜单项 (保留引用以便后续控制显示)
-            var itemCopyName = cms.Items.Add(T("Copy Name", "复制名称"), null, (s, e) => CopyInfo("Name"));
-            var itemCopyId = cms.Items.Add(T("Copy ID", "复制传感器ID"), null, (s, e) => CopyInfo("ID"));
-            var itemCopyVal = cms.Items.Add(T("Copy Value", "复制数值"), null, (s, e) => CopyInfo("Value"));
+            var itemCopyName = cms.Items.Add(LanguageManager.T("HardwareInfo.CopyName"), null, (s, e) => CopyInfo("Name"));
+            var itemCopyId = cms.Items.Add(LanguageManager.T("HardwareInfo.CopyId"), null, (s, e) => CopyInfo("ID"));
+            var itemCopyVal = cms.Items.Add(LanguageManager.T("HardwareInfo.CopyValue"), null, (s, e) => CopyInfo("Value"));
             
             cms.Items.Add(new ToolStripSeparator());
-            cms.Items.Add(T("Expand All", "全部展开"), null, (s, e) => _tree.ExpandAll());
-            cms.Items.Add(T("Collapse All", "全部折叠"), null, (s, e) => _tree.CollapseAll());
+            cms.Items.Add(LanguageManager.T("HardwareInfo.ExpandAll"), null, (s, e) => _tree.ExpandAll());
+            cms.Items.Add(LanguageManager.T("HardwareInfo.CollapseAll"), null, (s, e) => _tree.CollapseAll());
 
             // 2. ★★★ 新增：Opening 事件，根据选中节点的类型动态显示/隐藏菜单项 ★★★
             cms.Opening += (s, e) => 
@@ -139,17 +135,17 @@ namespace LiteMonitor.src.UI
             // 2. 绘制 "Sensor" (左侧)
             // 使用 Rectangle 而不是 Point，并垂直居中，防止位置跑偏
             Rectangle titleRect = new Rectangle(30, 0, xValueLeft - 10, _headerPanel.Height);
-            TextRenderer.DrawText(g, " " + T("Sensor", "硬件 > 传感器"), font, titleRect, Color.FromArgb(80, 80, 80), 
+            TextRenderer.DrawText(g, " " + LanguageManager.T("HardwareInfo.ColSensor"), font, titleRect, Color.FromArgb(80, 80, 80), 
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
 
             // 3. 绘制 "Max"
             Rectangle maxRect = new Rectangle(xMaxLeft, 0, colMaxW, _headerPanel.Height);
-            TextRenderer.DrawText(g, T("Max", "最大记录"), font, maxRect, Color.FromArgb(80, 80, 80), 
+            TextRenderer.DrawText(g, LanguageManager.T("HardwareInfo.ColMax"), font, maxRect, Color.FromArgb(80, 80, 80), 
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.SingleLine);
 
             // 4. 绘制 "Value"
             Rectangle valRect = new Rectangle(xValueLeft, 0, colValW, _headerPanel.Height);
-            TextRenderer.DrawText(g, T("Value", "数值"), font, valRect, Color.FromArgb(80, 80, 80), 
+            TextRenderer.DrawText(g, LanguageManager.T("HardwareInfo.ColValue"), font, valRect, Color.FromArgb(80, 80, 80), 
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.SingleLine);
             
             font.Dispose();
@@ -163,7 +159,7 @@ namespace LiteMonitor.src.UI
             var computer = HardwareMonitor.Instance?.ComputerInstance;
             if (computer == null || computer.Hardware.Count == 0) 
             {
-                _tree.Nodes.Add(new TreeNode(T("Initializing...", "初始化中...")));
+                _tree.Nodes.Add(new TreeNode(LanguageManager.T("HardwareInfo.Initializing")));
                 _tree.EndUpdate();
                 return;
             }
@@ -288,37 +284,37 @@ namespace LiteMonitor.src.UI
         private string GetHardwareTypeString(HardwareType type)
         {
             switch (type) {
-                case HardwareType.Cpu: return T("💻 [CPU]", "💻 [处理器]");
+                case HardwareType.Cpu: return LanguageManager.T("HardwareInfo.HwCpu");
                 case HardwareType.GpuNvidia:
                 case HardwareType.GpuAmd:
-                case HardwareType.GpuIntel: return T("🎮 [GPU]", "🎮 [显卡]");
-                case HardwareType.Memory: return T("💾 [Memory]", "💾 [内存]");
-                case HardwareType.Motherboard: return T("⌨ [Motherboard]", "⌨ [主板]");
-                case HardwareType.Storage: return T("💽 [Storage]", "💽 [硬盘]");
-                case HardwareType.Network: return T("🌐 [Network]", "🌐 [网卡]"); 
-                case HardwareType.SuperIO: return T("📟 [SuperIO]", "📟 [IO芯片]");
+                case HardwareType.GpuIntel: return LanguageManager.T("HardwareInfo.HwGpu");
+                case HardwareType.Memory: return LanguageManager.T("HardwareInfo.HwMemory");
+                case HardwareType.Motherboard: return LanguageManager.T("HardwareInfo.HwMotherboard");
+                case HardwareType.Storage: return LanguageManager.T("HardwareInfo.HwStorage");
+                case HardwareType.Network: return LanguageManager.T("HardwareInfo.HwNetwork"); 
+                case HardwareType.SuperIO: return LanguageManager.T("HardwareInfo.HwSuperIO");
                 // 可选：如果遇到水冷控制器等
-                case HardwareType.Cooler: return T("❄️ [Cooler]", "❄️ [散热器]");
+                case HardwareType.Cooler: return LanguageManager.T("HardwareInfo.HwCooler");
                 default: return $"🟢 [{type}]";
             }
         }
         private string GetSensorTypeString(SensorType type)
         {
             switch (type) {
-                case SensorType.Temperature: return T("🌡️ [Temperature]", "🌡️ [温度]");
-                case SensorType.Load: return T("⌛ [Load]", "⌛ [负载]");
-                case SensorType.Fan: return T("🌀 [Fan]", "🌀 [风扇]");
-                case SensorType.Power: return T("⚡ [Power]", "⚡ [功耗]");
-                case SensorType.Clock: return T("⏱️ [Clock]", "⏱️ [频率]");
-                case SensorType.Control: return T("🎛️ [Control]", "🎛️ [控制]");
-                case SensorType.Voltage: return T("🔋 [Voltage]", "🔋 [电压]");
-                case SensorType.Data: return T("📈 [Data]", "📈 [数据]");
-                case SensorType.SmallData: return T("📶 [SmallData]", "📶 [小型数据]");
-                case SensorType.Throughput: return T("🚀 [Throughput]", "🚀 [吞吐量]");
+                case SensorType.Temperature: return LanguageManager.T("HardwareInfo.SensorTemp");
+                case SensorType.Load: return LanguageManager.T("HardwareInfo.SensorLoad");
+                case SensorType.Fan: return LanguageManager.T("HardwareInfo.SensorFan");
+                case SensorType.Power: return LanguageManager.T("HardwareInfo.SensorPower");
+                case SensorType.Clock: return LanguageManager.T("HardwareInfo.SensorClock");
+                case SensorType.Control: return LanguageManager.T("HardwareInfo.SensorControl");
+                case SensorType.Voltage: return LanguageManager.T("HardwareInfo.SensorVoltage");
+                case SensorType.Data: return LanguageManager.T("HardwareInfo.SensorData");
+                case SensorType.SmallData: return LanguageManager.T("HardwareInfo.SensorSmallData");
+                case SensorType.Throughput: return LanguageManager.T("HardwareInfo.SensorThroughput");
                 // ★★★ 新增以下三项 ★★★
-                case SensorType.Level: return T("📉 [Level]", "📉 [剩余/寿命]"); // 用于 SSD 寿命或油箱液位
-                case SensorType.Factor: return T("🔢 [Factor]", "🔢 [系数]");      // 用于写入放大系数等
-                case SensorType.Timing: return T("⏱️ [Timing]", "⏱️ [时序]");
+                case SensorType.Level: return LanguageManager.T("HardwareInfo.SensorLevel"); // 用于 SSD 寿命或油箱液位
+                case SensorType.Factor: return LanguageManager.T("HardwareInfo.SensorFactor");      // 用于写入放大系数等
+                case SensorType.Timing: return LanguageManager.T("HardwareInfo.SensorTiming");
                 default: return $"🟢 [{type}]";
             }
         }

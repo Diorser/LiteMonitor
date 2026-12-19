@@ -120,7 +120,9 @@ namespace LiteMonitor.src.UI.SettingsPage
            
             // Monitor Selection
             var screens = Screen.AllScreens;
-            var screenNames = screens.Select((s, i) => $"{i + 1}: {s.DeviceName.Replace(@"\\.\DISPLAY", "Display ")}{(s.Primary ? " [Main]" : "")}").ToList();
+            string displayPrefix = LanguageManager.T("UI.DisplayPrefix");
+            string mainBadge = LanguageManager.T("UI.MainDisplayBadge");
+            var screenNames = screens.Select((s, i) => $"{i + 1}: {s.DeviceName.Replace(@"\\.\DISPLAY", displayPrefix)}{(s.Primary ? mainBadge : "")}").ToList();
             screenNames.Insert(0, LanguageManager.T("Menu.Auto"));
             
             group.AddComboIndex(this, "Menu.TaskbarMonitor", screenNames.ToArray(), 
