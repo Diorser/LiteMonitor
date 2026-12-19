@@ -1,4 +1,4 @@
-[English](./README.en.md)
+[English](./README.en.md) | [Português (BR)](./README.pt-BR.md)
 
 # <img src="./resources/screenshots/logo.png"  width="28" style="vertical-align: middle; margin-top: -4px;" /> LiteMonitor
 一款轻量、可定制的开源桌面硬件监控软件 — 实时监测 CPU、GPU、内存、磁盘、网络等系统性能。

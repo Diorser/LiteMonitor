@@ -41,7 +41,7 @@ namespace LiteMonitor.ThemeEditor
             string path = Path.Combine(Dir, name + ".json");
 
             if (!File.Exists(path))
-                throw new FileNotFoundException($"Theme not found: {path}");
+                throw new FileNotFoundException(string.Format(LanguageManager.T("ThemeEd.ErrNotFound"), path));
 
             string json = File.ReadAllText(path);
 
@@ -52,7 +52,7 @@ namespace LiteMonitor.ThemeEditor
             });
 
             if (theme == null)
-                throw new Exception($"Failed to parse theme JSON: {name}");
+                throw new Exception(string.Format(LanguageManager.T("ThemeEd.ErrParse"), name));
 
             theme.BuildFonts();
 
@@ -81,7 +81,7 @@ namespace LiteMonitor.ThemeEditor
             string path = Path.Combine(Dir, name + ".json");
 
             if (File.Exists(path))
-                throw new Exception("Theme already exists: " + name);
+                throw new Exception(string.Format(LanguageManager.T("ThemeEd.ErrAlreadyExists"), name));
 
             // 默认复制当前主题模板
             string template = Path.Combine(Dir, "DarkFlat_Classic.json");
@@ -101,10 +101,10 @@ namespace LiteMonitor.ThemeEditor
             string dstPath = Path.Combine(Dir, dst + ".json");
 
             if (!File.Exists(srcPath))
-                throw new FileNotFoundException("Source theme missing: " + src);
+                throw new FileNotFoundException(string.Format(LanguageManager.T("ThemeEd.ErrSrcMissing"), src));
 
             if (File.Exists(dstPath))
-                throw new Exception("Target theme already exists: " + dst);
+                throw new Exception(string.Format(LanguageManager.T("ThemeEd.ErrDstExists"), dst));
 
             File.Copy(srcPath, dstPath);
         }
@@ -118,10 +118,10 @@ namespace LiteMonitor.ThemeEditor
             string dstPath = Path.Combine(Dir, dst + ".json");
 
             if (!File.Exists(srcPath))
-                throw new FileNotFoundException("Source theme missing: " + src);
+                throw new FileNotFoundException(string.Format(LanguageManager.T("ThemeEd.ErrSrcMissing"), src));
 
             if (File.Exists(dstPath))
-                throw new Exception("Target theme already exists: " + dst);
+                throw new Exception(string.Format(LanguageManager.T("ThemeEd.ErrDstExists"), dst));
 
             File.Move(srcPath, dstPath);
         }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Security.Principal;
 using System.Windows.Forms;
 using System.Xml.Linq; // 新增：用于 XDocument
+using LiteMonitor.src.Core;
 
 namespace LiteMonitor.src.SystemServices
 {
@@ -21,7 +22,7 @@ namespace LiteMonitor.src.SystemServices
                 string root = Path.GetPathRoot(exePath)!;
                 if ((!string.IsNullOrEmpty(root) && new DriveInfo(root).DriveType == DriveType.Network) || new Uri(exePath).IsUnc)
                 {
-                    MessageBox.Show("Windows 计划任务不支持在网络路径下运行。\n请移动到本地硬盘。", "错误", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(LanguageManager.T("UI.AutoStartNetworkPath"), LanguageManager.T("UI.ErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
             }
@@ -65,7 +66,7 @@ namespace LiteMonitor.src.SystemServices
                 catch (Exception ex)
                 {
                     // 捕获所有 IO 或 进程异常
-                    MessageBox.Show($"设置失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(string.Format(LanguageManager.T("UI.AutoStartFailed"), ex.Message), LanguageManager.T("UI.ErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 finally
                 {

@@ -33,8 +33,26 @@ namespace LiteMonitor.src.WebServer
         {
             _cfg = cfg;
             Instance = this;
-            // Initialize WebSocket Manager with the data provider delegate
-            _sessionManager = new WebSessionManager(WriteSnapshotJson);
+            // Initialize WebSocket Manager with the data provider and UI localization context delegate
+            _sessionManager = new WebSessionManager(WriteSnapshotJson, BuildWebUiContext);
+        }
+
+        private static (string lang, string i18nJson) BuildWebUiContext()
+        {
+            string lang = LanguageManager.GetCulture().Name;
+            var dict = new Dictionary<string, string>
+            {
+                ["runtime"] = LanguageManager.T("Web.Runtime"),
+                ["authTitle"] = LanguageManager.T("Web.AuthTitle"),
+                ["authPlaceholder"] = LanguageManager.T("Web.AuthPlaceholder"),
+                ["authConnect"] = LanguageManager.T("Web.AuthConnect"),
+                ["authWrong"] = LanguageManager.T("Web.AuthWrong"),
+                ["authBtnTitle"] = LanguageManager.T("Web.AuthBtnTitle"),
+                ["live"] = LanguageManager.T("Web.Live"),
+                ["offline"] = LanguageManager.T("Web.Offline"),
+                ["connecting"] = LanguageManager.T("Web.Connecting")
+            };
+            return (lang, JsonSerializer.Serialize(dict));
         }
 
         public bool Start(out string errorMsg)

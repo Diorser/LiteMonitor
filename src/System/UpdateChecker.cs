@@ -92,17 +92,11 @@ namespace LiteMonitor
                 {
                     if (showMessage)
                     {
-                        // 根据当前语言设置显示中文或英文版本
-                        if (LanguageManager.CurrentLang == "zh")
-                        {
-                            MessageBox.Show("无法连接到更新服务器，请稍后重试。",
-                                "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        }
-                        else
-                        {
-                            MessageBox.Show("Unable to connect to update server, please try again later.",
-                                "Update Check", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        }
+                        MessageBox.Show(
+                            LanguageManager.T("UI.UpdateServerUnreachable"),
+                            LanguageManager.T("UI.UpdateCheckTitle"),
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
                     }
                     return;
                 }
@@ -126,13 +120,11 @@ namespace LiteMonitor
                     var sortedUrls = await GetSortedZipUrls(latest);
 
                     // ---- 加载设置并弹出更新窗口 ----
-                    bool isZh = settings?.Language?.ToLower() == "zh";
-
                     var context = new DownloadContext
                     {
-                        Title = isZh ? "发现新版本！" : "New Version!",
+                        Title = LanguageManager.T("UI.NewVersionTitle"),
                         VersionLabel = $"⚡️LiteMonitor_v{latest}",
-                        Description = $"更新日志：\n{changelog} \n更新日期：\n{releaseDate}\n\n官网：https://litemonitor.cn \nGitHub：https://github.com/Diorser/LiteMonitor",
+                        Description = string.Format(LanguageManager.T("UI.UpdateDescriptionTemplate"), changelog, releaseDate),
                         Urls = sortedUrls.ToArray(),
                         SavePath = Path.Combine(AppContext.BaseDirectory, "resources", "update.zip"),
                         ActionButtonText = "Update",
@@ -148,17 +140,11 @@ namespace LiteMonitor
 
                     if (showMessage)
                     {
-                        // 根据当前语言设置显示中文或英文版本
-                        if (LanguageManager.CurrentLang == "zh")
-                        {
-                            MessageBox.Show($"当前已是最新版本 ：v{current}\n发布日期：{releaseDate}", "检查更新", 
-                                MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        }
-                        else
-                        {
-                            MessageBox.Show($"Already the latest version: v{current}\nRelease date: {releaseDate}", "Update Check", 
-                                MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        }
+                        MessageBox.Show(
+                            string.Format(LanguageManager.T("UI.UpdateAlreadyLatest"), current, releaseDate),
+                            LanguageManager.T("UI.UpdateCheckTitle"),
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information);
                     }
                 }
             }
@@ -167,17 +153,11 @@ namespace LiteMonitor
                 Debug.WriteLine("[UpdateChecker] Error: " + ex.Message);
                 if (showMessage)
                 {
-                    // 根据当前语言设置显示中文或英文版本
-                    if (LanguageManager.CurrentLang == "zh")
-                    {
-                        MessageBox.Show("检查更新失败，可能是网络问题。", 
-                            "检查更新失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    }
-                    else
-                    {
-                        MessageBox.Show("Update check failed, possibly due to network issues.", 
-                            "Update Check Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    }
+                    MessageBox.Show(
+                        LanguageManager.T("UI.UpdateCheckFailedMsg"),
+                        LanguageManager.T("UI.UpdateCheckFailedTitle"),
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
                 }
             }
         }
@@ -225,7 +205,7 @@ namespace LiteMonitor
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[Update] 源失败：{url} -> {ex.Message}");
+                    Debug.WriteLine($"[Update] Mirror failed: {url} -> {ex.Message}");
                     continue; // 换下一个源
                 }
             }
@@ -392,7 +372,7 @@ namespace LiteMonitor
                         // 4. 解压新文件 (覆盖)
                         entry.ExtractToFile(targetPath, true);
                         
-                        Debug.WriteLine($"[UpdateChecker] Updater 预更新成功: {targetPath}");
+                        Debug.WriteLine($"[UpdateChecker] Updater pre-updated: {targetPath}");
                         
                         return targetPath;
                     }
@@ -401,7 +381,7 @@ namespace LiteMonitor
             catch (Exception ex)
             {
                 // 即使失败也不要阻断流程
-                Debug.WriteLine($"[UpdateChecker] Updater 预更新失败: {ex.Message}");
+                Debug.WriteLine($"[UpdateChecker] Updater pre-update failed: {ex.Message}");
             }
             
             return null;

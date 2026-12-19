@@ -14,12 +14,9 @@ namespace LiteMonitor
         public AboutForm()
         {
             // === 1. 语言判断与文案准备 ===
-            bool isZh = LanguageManager.CurrentLang == "zh";
-
             string strTitle = LanguageManager.T("Menu.About");
-            string strDesc = isZh ? "一款开源的轻量级硬件监控软件。\n© 2025 Diorser / LiteMonitor Project" 
-                                  : "A lightweight desktop hardware monitor.\n© 2025 Diorser / LiteMonitor Project";
-            string strWebPrefix = isZh ? "官网" : "Website";
+            string strDesc = LanguageManager.T("UI.AboutDescription");
+            string strWebPrefix = LanguageManager.T("UI.Website");
             string strUpdate = LanguageManager.T("Menu.CheckUpdate");
             string strClose = LanguageManager.T("Menu.OK");
             string strBug = LanguageManager.T("Menu.Feedback");
@@ -61,7 +58,7 @@ namespace LiteMonitor
 
             var lblVer = new Label
             {
-                Text = $"Version {version}",
+                Text = $"{LanguageManager.T("UI.VersionPrefix")} {version}",
                 ForeColor = ThemeManager.ParseColor(theme.Color.TextPrimary),
                 Location = new Point(UIUtils.S(32), UIUtils.S(68)),
                 AutoSize = true
