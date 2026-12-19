@@ -439,7 +439,7 @@
     "Copy": "Duplicate Theme",
     "Rename": "Rename Theme",
     "New": "New Theme",
-    "LoadError": "Failed to load theme:\n",
+    "LoadError": "Failed to load theme:\n{0}",
     "CornerNote": "Note: Window corner radius preview is unsupported and applies on Windows 10 only.",
     "CornerRadius": "Corner Radius (px)",
     "RowHeight": "Row Height (px)",
@@ -512,7 +512,8 @@
       "Outputs": {
         "fans": {
           "Label": "{{up_name}}",
-          "ShortLabel": "Bili"
+          "ShortLabel": "Bili",
+          "Unit": ""
         }
       }
     },
@@ -538,7 +539,8 @@
       "Outputs": {
         "ticker": {
           "Label": "{{symbol ?? name}}",
-          "ShortLabel": "{{symbol ?? name}}"
+          "ShortLabel": "{{symbol ?? name}}",
+          "Unit": ""
         }
       }
     },
@@ -558,7 +560,8 @@
       "Outputs": {
         "rate": {
           "Label": "{{from}}/{{to}}",
-          "ShortLabel": "{{from}}/{{to}}"
+          "ShortLabel": "{{from}}/{{to}}",
+          "Unit": ""
         }
       }
     },
@@ -583,7 +586,8 @@
       "Outputs": {
         "stats": {
           "Label": "{{repo_name ?? repo_short ?? repo_path}}",
-          "ShortLabel": "Git"
+          "ShortLabel": "Git",
+          "Unit": ""
         }
       }
     },
@@ -608,7 +612,8 @@
       "Outputs": {
         "quote": {
           "Label": "Quote",
-          "ShortLabel": "📖"
+          "ShortLabel": "📖",
+          "Unit": ""
         }
       }
     },
@@ -650,7 +655,8 @@
       "Outputs": {
         "addr": {
           "Label": "Public IP",
-          "ShortLabel": " "
+          "ShortLabel": " ",
+          "Unit": ""
         }
       }
     },
@@ -675,7 +681,8 @@
       "Outputs": {
         "main": {
           "Label": "{{name ?? code ?? query}}",
-          "ShortLabel": "{{name ?? code ?? query}}"
+          "ShortLabel": "{{name ?? code ?? query}}",
+          "Unit": ""
         }
       }
     },
@@ -707,7 +714,8 @@
       "Outputs": {
         "val": {
           "Label": "{{custom_label ?? 'Custom API'}}",
-          "ShortLabel": "{{custom_label ?? 'API'}}"
+          "ShortLabel": "{{custom_label ?? 'API'}}",
+          "Unit": ""
         }
       }
     },
@@ -735,10 +743,12 @@
       "Outputs": {
         "temp": {
           "Label": "{{city_display ?? city ?? auto_city}} Weather",
-          "ShortLabel": " "
+          "ShortLabel": " ",
+          "Unit": ""
         }
       },
       "Conditions": {
+        "冰雹": "Hail",
         "晴": "Sunny",
         "多云": "Cloudy",
         "阴": "Overcast",
@@ -769,7 +779,8 @@
       "Outputs": {
         "hot": {
           "Label": "Weibo Hot",
-          "ShortLabel": "WB"
+          "ShortLabel": "WB",
+          "Unit": ""
         }
       }
     }

@@ -90,15 +90,15 @@ namespace LiteMonitor.ThemeEditor
             pageColors = new Panel { AutoScroll = true, Dock = DockStyle.Fill };
             
             
-            var tpColors = new TabPage(" " + LanguageManager.T("ThemeEd.TabColors") + " ");
+            var tpColors = new TabPage(" " + LanguageManager.T("ThemeEd.TabColors").Trim() + " ");
             tpColors.Controls.Add(pageColors);
             tab.TabPages.Add(tpColors);
 
-            var tpFont = new TabPage(" " + LanguageManager.T("ThemeEd.TabFont") + " ");
+            var tpFont = new TabPage(" " + LanguageManager.T("ThemeEd.TabFont").Trim() + " ");
             tpFont.Controls.Add(pageFont);
             tab.TabPages.Add(tpFont);
 
-            var tpLayout = new TabPage(" " + LanguageManager.T("ThemeEd.TabLayout") + " ");
+            var tpLayout = new TabPage(" " + LanguageManager.T("ThemeEd.TabLayout").Trim() + " ");
             tpLayout.Controls.Add(pageLayout);
             tab.TabPages.Add(tpLayout);
 
@@ -212,7 +212,7 @@ namespace LiteMonitor.ThemeEditor
             }
             catch (Exception ex)
             {
-                MessageBox.Show(LanguageManager.T("ThemeEd.LoadError") + ex.Message, LanguageManager.T("ThemeEd.ErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(string.Format(LanguageManager.T("ThemeEd.LoadError"), ex.Message), LanguageManager.T("ThemeEd.ErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 

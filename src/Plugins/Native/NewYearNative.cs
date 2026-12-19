@@ -18,7 +18,6 @@ namespace LiteMonitor.src.Plugins.Native
 
             string name = LanguageManager.CurrentLang.ToLowerInvariant() switch
             {
-                "en" => "New Year's Day",
                 "pt-br" => "Ano Novo",
                 _ when LanguageManager.IsZh => "元旦",
                 _ => "New Year's Day"

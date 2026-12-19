@@ -299,10 +299,9 @@ namespace LiteMonitor.Updater
 
         private static string ResolveLanguage(string? cliLang, string? baseDir)
         {
-            string? candidate = NormalizeLang(cliLang);
-            if (!string.IsNullOrEmpty(candidate)) return candidate;
+            string? candidate = cliLang;
 
-            if (!string.IsNullOrEmpty(baseDir))
+            if (string.IsNullOrWhiteSpace(candidate) && !string.IsNullOrWhiteSpace(baseDir))
             {
                 try
                 {
@@ -313,16 +312,19 @@ namespace LiteMonitor.Updater
                         if (doc.RootElement.TryGetProperty("Language", out var langProp) &&
                             langProp.ValueKind == JsonValueKind.String)
                         {
-                            candidate = NormalizeLang(langProp.GetString());
-                            if (!string.IsNullOrEmpty(candidate)) return candidate;
+                            candidate = langProp.GetString();
                         }
                     }
                 }
                 catch { }
             }
 
-            candidate = NormalizeLang(CultureInfo.CurrentUICulture.Name);
-            return !string.IsNullOrEmpty(candidate) ? candidate : "en";
+            if (string.IsNullOrWhiteSpace(candidate))
+            {
+                candidate = CultureInfo.CurrentUICulture.Name;
+            }
+
+            return NormalizeLang(candidate) ?? "en";
         }
 
         private static string? NormalizeLang(string? code)

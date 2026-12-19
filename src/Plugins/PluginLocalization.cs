@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using LiteMonitor.src.Core;
 
 namespace LiteMonitor.src.Plugins
@@ -17,7 +16,6 @@ namespace LiteMonitor.src.Plugins
             "沙尘暴",
             "雷阵雨",
             "雨夹雪",
-            "多云",
             "小雨",
             "中雨",
             "大雨",
@@ -28,6 +26,7 @@ namespace LiteMonitor.src.Plugins
             "大雪",
             "暴雪",
             "阵雪",
+            "多云",
             "扬沙",
             "浮尘",
             "冰雹",
@@ -41,56 +40,81 @@ namespace LiteMonitor.src.Plugins
         {
             if (tmpl == null) return "";
             string key = $"Plugins.{tmpl.Id}.Name";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : tmpl.Meta.Name;
+            return LanguageManager.TryGet(key, out var val) && !string.IsNullOrEmpty(val)
+                ? val
+                : (tmpl.Meta?.Name ?? tmpl.Id);
         }
 
         public static string GetTemplateDesc(PluginTemplate tmpl)
         {
             if (tmpl == null) return "";
             string key = $"Plugins.{tmpl.Id}.Desc";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : tmpl.Meta.Description;
+            return LanguageManager.TryGet(key, out var val) && !string.IsNullOrEmpty(val)
+                ? val
+                : (tmpl.Meta?.Description ?? "");
         }
 
         public static string GetInputLabel(string tmplId, PluginInput input)
         {
             if (input == null) return "";
             string key = $"Plugins.{tmplId}.Inputs.{input.Key}.Label";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : input.Label;
+            return LanguageManager.TryGet(key, out var val) && !string.IsNullOrEmpty(val)
+                ? val
+                : input.Label;
         }
 
         public static string GetInputPlaceholder(string tmplId, PluginInput input)
         {
             if (input == null) return "";
             string key = $"Plugins.{tmplId}.Inputs.{input.Key}.Placeholder";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : input.Placeholder;
+            return LanguageManager.TryGet(key, out var val) && !string.IsNullOrEmpty(val)
+                ? val
+                : input.Placeholder;
         }
 
         public static string GetInputOptionLabel(string tmplId, string inputKey, PluginInputOption opt)
         {
             if (opt == null) return "";
             string key = $"Plugins.{tmplId}.Inputs.{inputKey}.Options.{opt.Value}";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : opt.Label;
+            return LanguageManager.TryGet(key, out var val) && !string.IsNullOrEmpty(val)
+                ? val
+                : opt.Label;
         }
 
         public static string GetOutputLabel(PluginTemplate tmpl, PluginOutput output)
         {
             if (tmpl == null || output == null) return "";
             string key = $"Plugins.{tmpl.Id}.Outputs.{output.Key}.Label";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : output.Label;
+            return LanguageManager.TryGet(key, out var val) && !string.IsNullOrEmpty(val)
+                ? val
+                : output.Label;
         }
 
         public static string GetOutputShortLabel(PluginTemplate tmpl, PluginOutput output)
         {
             if (tmpl == null || output == null) return "";
             string key = $"Plugins.{tmpl.Id}.Outputs.{output.Key}.ShortLabel";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : output.ShortLabel;
+            return LanguageManager.TryGet(key, out var val) && !string.IsNullOrEmpty(val)
+                ? val
+                : output.ShortLabel;
         }
 
         public static string GetOutputUnit(PluginTemplate tmpl, PluginOutput output)
         {
             if (tmpl == null || output == null) return "";
             string key = $"Plugins.{tmpl.Id}.Outputs.{output.Key}.Unit";
-            return LanguageManager.HasKey(key) ? LanguageManager.T(key) : output.Unit;
+            return LanguageManager.TryGet(key, out var val)
+                ? val
+                : output.Unit;
+        }
+
+        public static string GetDevGuideUrl()
+        {
+            if (LanguageManager.CurrentLang.Equals("pt-br", StringComparison.OrdinalIgnoreCase))
+                return "https://github.com/Diorser/LiteMonitor/blob/master/docs/pt-BR/PLUGIN_DEV_GUIDE.md";
+            if (!LanguageManager.IsZh)
+                return "https://github.com/Diorser/LiteMonitor/blob/master/docs/en-US/PLUGIN_DEV_GUIDE.md";
+            return "https://github.com/Diorser/LiteMonitor/blob/master/resources/plugins/PLUGIN_DEV_GUIDE.md";
         }
 
         public static string TranslateRuntimeValue(string tmplId, string outputKey, string val)
@@ -109,10 +133,11 @@ namespace LiteMonitor.src.Plugins
                         : token;
 
                     string key = $"Plugins.Weather.Conditions.{lookupToken}";
-                    if (LanguageManager.HasKey(key))
+                    if (LanguageManager.TryGet(key, out var localized) && !string.IsNullOrEmpty(localized))
                     {
-                        return val.Replace(token, LanguageManager.T(key), StringComparison.Ordinal);
+                        return val.Replace(token, localized, StringComparison.Ordinal);
                     }
+                    break;
                 }
             }
 

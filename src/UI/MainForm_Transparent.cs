@@ -124,6 +124,10 @@ namespace LiteMonitor
             {
                 _cfg.Language = LanguageManager.ResolveLangCode(null);
             }
+            else
+            {
+                _cfg.Language = LanguageManager.ResolveLangCode(_cfg.Language);
+            }
             LanguageManager.Load(_cfg.Language);
             _cfg.SyncToLanguage();
 

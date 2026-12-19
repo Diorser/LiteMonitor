@@ -231,7 +231,7 @@ namespace LiteMonitor.src.UI.SettingsPage
                     langOptions.Add(new { Label = LanguageManager.GetDisplayName(code), Value = code });
                 }
             }
-            
+
             group.AddComboPair(this, LanguageManager.T("Menu.Language"), langOptions,
                 () => LanguageManager.ResolveLangCode(Config?.Language),
                 v => { if (Config != null && !string.IsNullOrEmpty(v)) Config.Language = v; }

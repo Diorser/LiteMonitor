@@ -134,13 +134,7 @@ namespace LiteMonitor.src.UI.SettingsPage
             // 1. Hint Note with Link
             var linkDoc = new LiteLink(LanguageManager.T("Menu.PluginDevGuide"), () => {
                 try { 
-                    string guideUrl = LanguageManager.CurrentLang.ToLowerInvariant() switch
-                    {
-                        "zh" or "zh-tw" => "https://github.com/Diorser/LiteMonitor/blob/master/resources/plugins/PLUGIN_DEV_GUIDE.md",
-                        "pt-br" => "https://github.com/Diorser/LiteMonitor/blob/master/docs/pt-BR/PLUGIN_DEV_GUIDE.md",
-                        _ => "https://github.com/Diorser/LiteMonitor/blob/master/docs/en-US/PLUGIN_DEV_GUIDE.md"
-                    };
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(guideUrl) { UseShellExecute = true }); 
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PluginLocalization.GetDevGuideUrl()) { UseShellExecute = true });
                 } catch { }
             });
             var hintRow = new LiteActionRow(LanguageManager.T("Menu.PluginHint"), linkDoc);
@@ -208,6 +202,7 @@ namespace LiteMonitor.src.UI.SettingsPage
         private void CreatePluginGroup(PluginInstanceConfig inst, PluginTemplate tmpl, bool isDefault, bool? savedState = null)
         {
             string tmplName = PluginLocalization.GetTemplateName(tmpl);
+            string tmplDesc = PluginLocalization.GetTemplateDesc(tmpl);
             string title = $"{tmplName} v{tmpl.Meta.Version} (ID: {inst.Id}) by: {tmpl.Meta.Author}";
             var group = new LiteSettingsGroup(title);
 
@@ -227,7 +222,6 @@ namespace LiteMonitor.src.UI.SettingsPage
                 group.AddHeaderAction(btnDel);
             }
 
-            string tmplDesc = PluginLocalization.GetTemplateDesc(tmpl);
             if (!string.IsNullOrEmpty(tmplDesc))
             {
                  group.AddHint(tmplDesc);
@@ -249,15 +243,15 @@ namespace LiteMonitor.src.UI.SettingsPage
                 return inst.Enabled;
             };
 
-            var chk = group.AddToggle(this, tmplName, 
-                getVal, 
-                v => {
-                    if (inst.Enabled != v) {
-                        inst.Enabled = v;
-                        _modifiedInstanceIds.Add(inst.Id);
-                    }
+            var chk = new LiteCheck(getVal(), LanguageManager.T("Menu.Enable"));
+            chk.CheckedChanged += (s, e) => {
+                if (inst.Enabled != chk.Checked) {
+                    inst.Enabled = chk.Checked;
+                    _modifiedInstanceIds.Add(inst.Id);
                 }
-            );
+            };
+            this.RegisterRefresh(() => chk.Checked = getVal());
+            group.AddItem(new LiteSettingsItem(tmplName, chk));
             _toggles[inst.Id] = chk;
 
             // Real-time visibility toggle

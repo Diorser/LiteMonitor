@@ -71,7 +71,7 @@ namespace LiteMonitor
                 ? LanguageManager.T("UI.UpdateNow")
                 : LanguageManager.T("UI.InstallNow");
                 
-            label1.Text = _context.Title; // 修复: 直接使用 Context 中的标题，避免英文环境下被错误覆盖
+            label1.Text = !string.IsNullOrEmpty(_context.Title) ? _context.Title : LanguageManager.T("UI.NewVersionBanner");
             btnCancel.Text = LanguageManager.T("UI.Cancel");
             lblStatus.Text = LanguageManager.T("UI.Ready");
 

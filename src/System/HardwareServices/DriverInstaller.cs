@@ -50,8 +50,6 @@ namespace LiteMonitor.src.SystemServices
         private static bool _startupPawnIOCheckSawPendingDriver;
         private static bool _runtimeLegacyPawnIOPromptShown;
 
-        private bool IsChinese => LanguageManager.IsZh;
-
         public DriverInstaller(Settings cfg, Action? onReloadRequired, Action? onPrepareDriverInstall)
         {
             _cfg = cfg;
@@ -79,6 +77,10 @@ namespace LiteMonitor.src.SystemServices
             if (string.IsNullOrEmpty(cfg.Language))
             {
                 cfg.Language = LanguageManager.ResolveLangCode(null);
+            }
+            else
+            {
+                cfg.Language = LanguageManager.ResolveLangCode(cfg.Language);
             }
 
             LanguageManager.Load(cfg.Language);
@@ -141,8 +143,7 @@ namespace LiteMonitor.src.SystemServices
                     if (!_runtimeLegacyPawnIOPromptShown && !_startupPawnIOCheckSawPendingDriver)
                     {
                         _runtimeLegacyPawnIOPromptShown = true;
-                        ShowMessageBox(
-                            LanguageManager.T("UI.PawnIOLegacyRuntimeMsg"),
+                        ShowMessageBox(LanguageManager.T("UI.PawnIOLegacyRuntimeMsg"),
                             LanguageManager.T("UI.RestartAppTitle"),
                             MessageBoxIcon.Information);
                     }
@@ -297,7 +298,7 @@ namespace LiteMonitor.src.SystemServices
             }
             catch (Exception ex)
             {
-                ShowMessageBox(string.Format(LanguageManager.T("UI.DriverExtractFailed"), ex.Message), 
+                ShowMessageBox(string.Format(LanguageManager.T("UI.DriverExtractFailed"), ex.Message),
                                LanguageManager.T("UI.ExtractionFailedTitle"), MessageBoxIcon.Error);
                 return false;
             }
@@ -319,7 +320,7 @@ namespace LiteMonitor.src.SystemServices
             // 校验
             if (!IsValidExecutable(setupPath))
             {
-                ShowMessageBox(LanguageManager.T("UI.PawnIOVerifyFailed"), 
+                ShowMessageBox(LanguageManager.T("UI.PawnIOVerifyFailed"),
                                LanguageManager.T("UI.VerificationFailedTitle"), MessageBoxIcon.Error);
                 try { File.Delete(setupPath); } catch { }
                 return false;
@@ -349,8 +350,7 @@ namespace LiteMonitor.src.SystemServices
 
                 if (uninstallResult != DriverOperationResult.Success)
                 {
-                    ShowMessageBox(
-                        LanguageManager.T("UI.PawnIOUninstallFailed"),
+                    ShowMessageBox(LanguageManager.T("UI.PawnIOUninstallFailed"),
                         LanguageManager.T("UI.DriverUpdateFailedTitle"),
                         MessageBoxIcon.Warning);
                     return false;
@@ -398,8 +398,7 @@ namespace LiteMonitor.src.SystemServices
                 }
                 else
                 {
-                    ShowMessageBox(
-                        LanguageManager.T("UI.PawnIOInUseRestart"),
+                    ShowMessageBox(LanguageManager.T("UI.PawnIOInUseRestart"),
                         LanguageManager.T("UI.RestartAppTitle"),
                         MessageBoxIcon.Warning);
                 }
@@ -412,8 +411,7 @@ namespace LiteMonitor.src.SystemServices
                 if (legacyUninstalled)
                 {
                     _shouldExitAfterDriverOperation = true;
-                    ShowMessageBox(
-                        LanguageManager.T("UI.PawnIOReinstallAfterReboot"),
+                    ShowMessageBox(LanguageManager.T("UI.PawnIOReinstallAfterReboot"),
                         LanguageManager.T("UI.DriverUpdateIncompleteTitle"),
                         MessageBoxIcon.Warning);
                     return false;
@@ -447,7 +445,7 @@ namespace LiteMonitor.src.SystemServices
 
                     if (manualResult == DriverOperationResult.Success || IsPawnIOReadyAfterInstall())
                     {
-                        ShowMessageBox(LanguageManager.T("UI.PawnIOInstalledRestartApp"), 
+                        ShowMessageBox(LanguageManager.T("UI.PawnIOInstalledRestartApp"),
                                        LanguageManager.T("UI.InstallSuccessTitle"), MessageBoxIcon.Information);
                         try { File.Delete(setupPath); } catch { }
                         _onReloadRequired?.Invoke();
@@ -455,7 +453,7 @@ namespace LiteMonitor.src.SystemServices
                     }
                     else
                     {
-                        ShowMessageBox(LanguageManager.T("UI.DriverNotDetected"), 
+                        ShowMessageBox(LanguageManager.T("UI.DriverNotDetected"),
                                        LanguageManager.T("UI.NotCompletedTitle"), MessageBoxIcon.Warning);
                     }
                 }
@@ -467,7 +465,7 @@ namespace LiteMonitor.src.SystemServices
             {
                 // 成功处理
                 try { File.Delete(setupPath); } catch { }
-                ShowMessageBox(LanguageManager.T("UI.PawnIOInstalledSuccess"), 
+                ShowMessageBox(LanguageManager.T("UI.PawnIOInstalledSuccess"),
                                LanguageManager.T("UI.SuccessTitle"), MessageBoxIcon.Information);
                 _onReloadRequired?.Invoke();
                 return true;

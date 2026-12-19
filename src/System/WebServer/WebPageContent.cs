@@ -268,7 +268,7 @@ namespace LiteMonitor.src.WebServer
         <div class='sys-info'>
             <div class='tag'><b>IP</b> <span id='sys-ip'>--</span></div>
             <div class='tag'><b id='lbl-runtime'>RUNTIME</b> <span id='sys-uptime'>--</span></div>
-            <div id='btn-auth' class='tag' style='cursor:pointer;display:none' onclick='showAuth()'><b>AUTH</b> <span>🔒</span></div>
+            <div id='btn-auth' class='tag' style='cursor:pointer;display:none' onclick='showAuth()' title='Enter Password'><b>AUTH</b> <span>🔒</span></div>
              <div class='tag'>
                 <div id='status-dot' style='width:8px; height:8px; border-radius:50%; background:var(--text-sub); margin-right:6px;'></div>
                 <span id='status-text' style='font-weight:700; font-size:0.8rem;'>--</span>
@@ -281,18 +281,19 @@ namespace LiteMonitor.src.WebServer
     <div id='auth-modal' class='modal-overlay'>
         <div class='modal'>
             <h3 id='auth-title'>Password</h3>
-            <input type='password' id='pwd-input' class='inp' placeholder='Enter password...' />
+            <input type='password' id='pwd-input' class='inp' placeholder='Enter Password...' />
             <button id='auth-btn' class='btn' onclick='savePwd()'>Connect</button>
         </div>
     </div>
 
     <script>
         const I18N = {{WEB_I18N}};
-        document.getElementById('lbl-runtime').innerText = I18N.runtime;
-        document.getElementById('btn-auth').title = I18N.authBtnTitle;
-        document.getElementById('auth-title').innerText = I18N.authTitle;
-        document.getElementById('pwd-input').placeholder = I18N.authPlaceholder;
-        document.getElementById('auth-btn').innerText = I18N.authConnect;
+        document.getElementById('lbl-runtime').innerText = I18N.runtime || 'RUNTIME';
+        document.getElementById('btn-auth').title = I18N.authBtnTitle || 'Enter Password';
+        document.getElementById('auth-title').innerText = I18N.authTitle || 'Password';
+        document.getElementById('pwd-input').placeholder = I18N.authPlaceholder || 'Enter Password...';
+        document.getElementById('auth-btn').innerText = I18N.authConnect || 'Connect';
+        document.getElementById('status-text').innerText = I18N.connecting || '--';
 
         let pwd = localStorage.getItem('ws_pwd') || '';
         const AUTH_REQUIRED = {{AUTH_REQUIRED}};
@@ -334,7 +335,7 @@ namespace LiteMonitor.src.WebServer
                         void inp.offsetWidth; // trigger reflow
                         inp.classList.add('error');
                         inp.value = '';
-                        inp.placeholder = I18N.authWrong;
+                        inp.placeholder = I18N.authWrong || 'Wrong Password';
                         return;
                     }
                 } catch(e) { 
@@ -359,7 +360,7 @@ namespace LiteMonitor.src.WebServer
 
             ws.onopen = () => {
                 statusDot.style.background = 'var(--c-0)';
-                statusText.innerText = I18N.live;
+                statusText.innerText = I18N.live || 'LIVE';
                 if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
             };
 
@@ -376,7 +377,7 @@ namespace LiteMonitor.src.WebServer
 
             ws.onclose = () => {
                 statusDot.style.background = 'var(--c-2)';
-                statusText.innerText = I18N.offline;
+                statusText.innerText = I18N.offline || 'OFFLINE';
                 ws = null;
                 
                 const handleReconnect = () => {

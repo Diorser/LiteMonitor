@@ -220,8 +220,6 @@ namespace LiteMonitor.src.Plugins
                                     else
                                         labelPattern = PluginLocalization.GetOutputLabel(tmpl, output);
 
-                                    if (string.IsNullOrEmpty(labelPattern)) labelPattern = tmplName;
-
                                     string resolved = PluginProcessor.ResolveTemplate(labelPattern, mergedInputs);
 
                                     if (string.IsNullOrEmpty(resolved) || resolved.Contains("{{"))

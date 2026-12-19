@@ -15,7 +15,7 @@ namespace LiteMonitor.src.WebServer
         private readonly Func<(string lang, string i18nJson)>? _uiContextProvider;
         private volatile bool _isRunning = false;
 
-        private const string DefaultWebI18nJson = "{\"runtime\":\"RUNTIME\",\"authTitle\":\"Password\",\"authPlaceholder\":\"Enter password...\",\"authConnect\":\"Connect\",\"authWrong\":\"Wrong password\",\"authBtnTitle\":\"Enter Password\",\"live\":\"LIVE\",\"offline\":\"OFFLINE\",\"connecting\":\"CONNECTING\"}";
+        private const string DefaultWebI18nJson = "{\"runtime\":\"RUNTIME\",\"authTitle\":\"Password\",\"authPlaceholder\":\"Enter Password...\",\"authConnect\":\"Connect\",\"authWrong\":\"Wrong Password\",\"authBtnTitle\":\"Enter Password\",\"live\":\"LIVE\",\"offline\":\"OFFLINE\",\"connecting\":\"CONNECTING\"}";
 
         public WebSessionManager(Action<Utf8JsonWriter> dataProvider, Func<(string lang, string i18nJson)>? uiContextProvider = null)
         {

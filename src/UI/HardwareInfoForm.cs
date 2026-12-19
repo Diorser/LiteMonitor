@@ -31,7 +31,7 @@ namespace LiteMonitor.src.UI
                 Dock = DockStyle.Fill, 
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Microsoft YaHei UI", 9f), 
-                PlaceholderText = LanguageManager.T("HardwareInfo.SearchPlaceholder") 
+                PlaceholderText = LanguageManager.T("HardwareInfo.SearchPlaceholder")
             };
             _searchInput.TextChanged += (s, e) => RebuildTree(_searchInput.Text.Trim());
             pnlToolbar.Controls.Add(_searchInput);
@@ -291,9 +291,8 @@ namespace LiteMonitor.src.UI
                 case HardwareType.Memory: return LanguageManager.T("HardwareInfo.HwMemory");
                 case HardwareType.Motherboard: return LanguageManager.T("HardwareInfo.HwMotherboard");
                 case HardwareType.Storage: return LanguageManager.T("HardwareInfo.HwStorage");
-                case HardwareType.Network: return LanguageManager.T("HardwareInfo.HwNetwork"); 
+                case HardwareType.Network: return LanguageManager.T("HardwareInfo.HwNetwork");
                 case HardwareType.SuperIO: return LanguageManager.T("HardwareInfo.HwSuperIO");
-                // 可选：如果遇到水冷控制器等
                 case HardwareType.Cooler: return LanguageManager.T("HardwareInfo.HwCooler");
                 default: return $"🟢 [{type}]";
             }
@@ -311,9 +310,8 @@ namespace LiteMonitor.src.UI
                 case SensorType.Data: return LanguageManager.T("HardwareInfo.SensorData");
                 case SensorType.SmallData: return LanguageManager.T("HardwareInfo.SensorSmallData");
                 case SensorType.Throughput: return LanguageManager.T("HardwareInfo.SensorThroughput");
-                // ★★★ 新增以下三项 ★★★
-                case SensorType.Level: return LanguageManager.T("HardwareInfo.SensorLevel"); // 用于 SSD 寿命或油箱液位
-                case SensorType.Factor: return LanguageManager.T("HardwareInfo.SensorFactor");      // 用于写入放大系数等
+                case SensorType.Level: return LanguageManager.T("HardwareInfo.SensorLevel");
+                case SensorType.Factor: return LanguageManager.T("HardwareInfo.SensorFactor");
                 case SensorType.Timing: return LanguageManager.T("HardwareInfo.SensorTiming");
                 default: return $"🟢 [{type}]";
             }
