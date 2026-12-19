@@ -50,8 +50,6 @@ namespace LiteMonitor.src.SystemServices
         private static bool _startupPawnIOCheckSawPendingDriver;
         private static bool _runtimeLegacyPawnIOPromptShown;
 
-        private bool IsChinese => _cfg?.Language?.ToLower() == "zh";
-
         public DriverInstaller(Settings cfg, Action? onReloadRequired, Action? onPrepareDriverInstall)
         {
             _cfg = cfg;
@@ -78,9 +76,11 @@ namespace LiteMonitor.src.SystemServices
         {
             if (string.IsNullOrEmpty(cfg.Language))
             {
-                string sysLang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLower();
-                string langPath = Path.Combine(AppContext.BaseDirectory, "resources/lang", $"{sysLang}.json");
-                cfg.Language = File.Exists(langPath) ? sysLang : "en";
+                cfg.Language = LanguageManager.ResolveLangCode(null);
+            }
+            else
+            {
+                cfg.Language = LanguageManager.ResolveLangCode(cfg.Language);
             }
 
             LanguageManager.Load(cfg.Language);
@@ -143,10 +143,8 @@ namespace LiteMonitor.src.SystemServices
                     if (!_runtimeLegacyPawnIOPromptShown && !_startupPawnIOCheckSawPendingDriver)
                     {
                         _runtimeLegacyPawnIOPromptShown = true;
-                        ShowMessageBox(IsChinese
-                                ? "检测到 PawnIO 驱动版本过旧，当前运行状态下不会卸载驱动。\n请重启 LiteMonitor，并在启动时完成驱动升级。"
-                                : "An older PawnIO driver was detected. LiteMonitor will not uninstall the driver while running.\nPlease restart LiteMonitor and complete the driver update during startup.",
-                            IsChinese ? "需要重启软件" : "Restart LiteMonitor Required",
+                        ShowMessageBox(LanguageManager.T("UI.PawnIOLegacyRuntimeMsg"),
+                            LanguageManager.T("UI.RestartAppTitle"),
                             MessageBoxIcon.Information);
                     }
 
@@ -200,14 +198,12 @@ namespace LiteMonitor.src.SystemServices
             
             var context = new DownloadContext
             {
-                Title = IsChinese ? "检测到缺失FPS组件" : "FPS Monitor Component Missing",
-                Description = IsChinese 
-                    ? "您开启了FPS监控，但检测到 FPS 监控组件缺失。\n需要安装该组件来支持 FPS 帧率显示功能。\n点击“立即安装”自动获取并安装。"
-                    : "FPS Monitor Component Missing.\nLiteMonitor needs to download an additional component to support FPS monitoring.\nClick 'Install' to proceed.",
+                Title = LanguageManager.T("UI.FpsMissingTitle"),
+                Description = LanguageManager.T("UI.FpsMissingDesc"),
                 Urls = _presentMonUrls,
                 SavePath = targetPath,
                 ActionButtonText = "Install",
-                VersionLabel = IsChinese ? "请安装FPS组件" : "Install FPS Component"
+                VersionLabel = LanguageManager.T("UI.FpsMissingVerLabel")
             };
 
             if (!await ShowDownloadDialog(context)) return false;
@@ -216,8 +212,8 @@ namespace LiteMonitor.src.SystemServices
             if (!IsValidExecutable(targetPath))
             {
                 try { File.Delete(targetPath); } catch { }
-                ShowMessageBox(IsChinese ? "下载的文件校验失败(大小或格式错误)，可能是下载源失效。" : "Downloaded file verification failed.",
-                               IsChinese ? "校验失败" : "Verification Failed", MessageBoxIcon.Error);
+                ShowMessageBox(LanguageManager.T("UI.DownloadVerifyFailed"),
+                               LanguageManager.T("UI.VerificationFailedTitle"), MessageBoxIcon.Error);
                 return false;
             }
 
@@ -278,7 +274,7 @@ namespace LiteMonitor.src.SystemServices
                         // 智能跳过逻辑：FPS 组件如果存在且有效则不覆盖
                         if (entry.Name.Equals("LiteMonitorFPS.exe", StringComparison.OrdinalIgnoreCase) && IsValidExecutable(destPath))
                         {
-                            Debug.WriteLine($"[安装程序] 跳过 {entry.Name} (文件存在且有效)");
+                            Debug.WriteLine($"[DriverInstaller] Skipped {entry.Name} (already valid)");
                             continue; 
                         }
 
@@ -294,7 +290,7 @@ namespace LiteMonitor.src.SystemServices
                         catch (IOException) when (entry.Name.Equals("LiteMonitorFPS.exe", StringComparison.OrdinalIgnoreCase))
                         {
                             // 忽略 FPS 文件锁定错误
-                            Debug.WriteLine($"[安装程序] 无法覆盖 {entry.Name} (文件被锁定)。保留现有版本。");
+                            Debug.WriteLine($"[DriverInstaller] Could not overwrite {entry.Name} (file locked). Keeping existing version.");
                         }
                     }
                 }
@@ -302,8 +298,8 @@ namespace LiteMonitor.src.SystemServices
             }
             catch (Exception ex)
             {
-                ShowMessageBox(IsChinese ? $"驱动包解压失败: {ex.Message}" : $"Failed to extract driver package: {ex.Message}", 
-                               IsChinese ? "解压失败" : "Extraction Failed", MessageBoxIcon.Error);
+                ShowMessageBox(string.Format(LanguageManager.T("UI.DriverExtractFailed"), ex.Message),
+                               LanguageManager.T("UI.ExtractionFailedTitle"), MessageBoxIcon.Error);
                 return false;
             }
         }
@@ -324,8 +320,8 @@ namespace LiteMonitor.src.SystemServices
             // 校验
             if (!IsValidExecutable(setupPath))
             {
-                ShowMessageBox(IsChinese ? "PawnIO 安装包校验失败(文件损坏)。" : "PawnIO installer verification failed.", 
-                               IsChinese ? "校验失败" : "Verification Failed", MessageBoxIcon.Error);
+                ShowMessageBox(LanguageManager.T("UI.PawnIOVerifyFailed"),
+                               LanguageManager.T("UI.VerificationFailedTitle"), MessageBoxIcon.Error);
                 try { File.Delete(setupPath); } catch { }
                 return false;
             }
@@ -337,7 +333,7 @@ namespace LiteMonitor.src.SystemServices
             {
                 if (mode != DriverInstallMode.StartupBeforeHardware)
                 {
-                    Debug.WriteLine("[安装程序] 运行中检测到过旧 PawnIO，跳过卸载升级。");
+                    Debug.WriteLine("[DriverInstaller] Legacy PawnIO detected while running; skipping uninstall upgrade.");
                     return false;
                 }
 
@@ -348,18 +344,14 @@ namespace LiteMonitor.src.SystemServices
                     _pawnIORestartRequiredThisSession = true;
                     _shouldExitAfterDriverOperation = true;
                     try { File.Delete(setupPath); } catch { }
-                    ShowPawnIORestartRequiredMessage(IsChinese
-                        ? "旧版 PawnIO 驱动已开始卸载，但 Windows 需要重启后才能继续安装新版驱动。"
-                        : "The old PawnIO driver started uninstalling, but Windows needs a restart before installing the new driver.");
+                    ShowPawnIORestartRequiredMessage(LanguageManager.T("UI.PawnIOLegacyReboot"));
                     return false;
                 }
 
                 if (uninstallResult != DriverOperationResult.Success)
                 {
-                    ShowMessageBox(IsChinese
-                            ? "旧版 PawnIO 驱动自动卸载失败，本次不会继续安装新版驱动。\n请重启电脑后再打开 LiteMonitor 重试。"
-                            : "Failed to uninstall the old PawnIO driver. The new driver will not be installed now.\nPlease restart Windows and open LiteMonitor again.",
-                        IsChinese ? "驱动更新失败" : "Driver Update Failed",
+                    ShowMessageBox(LanguageManager.T("UI.PawnIOUninstallFailed"),
+                        LanguageManager.T("UI.DriverUpdateFailedTitle"),
                         MessageBoxIcon.Warning);
                     return false;
                 }
@@ -383,9 +375,7 @@ namespace LiteMonitor.src.SystemServices
                 if (mode == DriverInstallMode.StartupBeforeHardware)
                     _shouldExitAfterDriverOperation = true;
                 try { File.Delete(setupPath); } catch { }
-                ShowPawnIORestartRequiredMessage(IsChinese
-                    ? "PawnIO 驱动更新已完成，但需要重启电脑后才能生效。"
-                    : "PawnIO driver update completed, but Windows needs a restart before it takes effect.");
+                ShowPawnIORestartRequiredMessage(LanguageManager.T("UI.PawnIOUpdateReboot"));
                 return true;
             }
 
@@ -394,9 +384,7 @@ namespace LiteMonitor.src.SystemServices
                 _pawnIORestartRequiredThisSession = true;
                 if (mode == DriverInstallMode.StartupBeforeHardware)
                     _shouldExitAfterDriverOperation = true;
-                ShowPawnIORestartRequiredMessage(IsChinese
-                    ? "PawnIO 驱动仍处于上一次更新未完成的状态，Windows 需要重启后才能继续安装新版驱动。"
-                    : "PawnIO is still in a pending driver update state. Windows needs a restart before installing the new driver.");
+                ShowPawnIORestartRequiredMessage(LanguageManager.T("UI.PawnIOPendingReboot"));
                 return false;
             }
 
@@ -406,16 +394,12 @@ namespace LiteMonitor.src.SystemServices
                 {
                     _pawnIORestartRequiredThisSession = true;
                     _shouldExitAfterDriverOperation = true;
-                    ShowPawnIORestartRequiredMessage(IsChinese
-                        ? "旧版 PawnIO 驱动仍被 Windows 保留，暂时无法覆盖安装新版驱动。"
-                        : "The old PawnIO driver is still retained by Windows, so the new driver cannot be installed yet.");
+                    ShowPawnIORestartRequiredMessage(LanguageManager.T("UI.PawnIOOldRetained"));
                 }
                 else
                 {
-                    ShowMessageBox(IsChinese
-                            ? "检测到旧版 PawnIO 驱动仍存在，当前运行状态下无法覆盖升级。\n请重启软件，让 LiteMonitor 在启动前完成驱动升级。"
-                            : "An older PawnIO driver already exists and cannot be upgraded while LiteMonitor is running.\nPlease restart LiteMonitor so the driver can be updated before hardware monitoring starts.",
-                        IsChinese ? "需要重新启动软件" : "Restart LiteMonitor Required",
+                    ShowMessageBox(LanguageManager.T("UI.PawnIOInUseRestart"),
+                        LanguageManager.T("UI.RestartAppTitle"),
                         MessageBoxIcon.Warning);
                 }
 
@@ -427,20 +411,16 @@ namespace LiteMonitor.src.SystemServices
                 if (legacyUninstalled)
                 {
                     _shouldExitAfterDriverOperation = true;
-                    ShowMessageBox(IsChinese
-                            ? "旧版 PawnIO 驱动已卸载，但新版驱动安装失败。\n请重启电脑后再打开 LiteMonitor 重试。"
-                            : "The old PawnIO driver was uninstalled, but the new driver installation failed.\nPlease restart Windows and open LiteMonitor again.",
-                        IsChinese ? "驱动更新未完成" : "Driver Update Incomplete",
+                    ShowMessageBox(LanguageManager.T("UI.PawnIOReinstallAfterReboot"),
+                        LanguageManager.T("UI.DriverUpdateIncompleteTitle"),
                         MessageBoxIcon.Warning);
                     return false;
                 }
 
                 // 失败处理：引导手动安装
-                string msg = IsChinese
-                    ? "PawnIO 驱动自动安装失败。\n是否立即启动手动安装？"
-                    : "PawnIO driver installation failed.\nLaunch manual installation now?";
+                string msg = LanguageManager.T("UI.PawnIOManualPrompt");
                 
-                if (MessageBox.Show(msg, IsChinese ? "需要协助" : "Help", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                if (MessageBox.Show(msg, LanguageManager.T("UI.HelpTitle"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     DriverOperationResult manualResult = await RunPawnIOInstaller(setupPath, silent: false);
                     
@@ -450,9 +430,7 @@ namespace LiteMonitor.src.SystemServices
                         if (mode == DriverInstallMode.StartupBeforeHardware)
                             _shouldExitAfterDriverOperation = true;
                         try { File.Delete(setupPath); } catch { }
-                        ShowPawnIORestartRequiredMessage(IsChinese
-                            ? "PawnIO 驱动安装已完成，但需要重启电脑后才能生效。"
-                            : "PawnIO driver installation completed, but Windows needs a restart before it takes effect.");
+                        ShowPawnIORestartRequiredMessage(LanguageManager.T("UI.PawnIOInstallReboot"));
                         return true;
                     }
 
@@ -461,24 +439,22 @@ namespace LiteMonitor.src.SystemServices
                         _pawnIORestartRequiredThisSession = true;
                         if (mode == DriverInstallMode.StartupBeforeHardware)
                             _shouldExitAfterDriverOperation = true;
-                        ShowPawnIORestartRequiredMessage(IsChinese
-                            ? "PawnIO 驱动仍处于上一次更新未完成的状态，Windows 需要重启后才能继续安装新版驱动。"
-                            : "PawnIO is still in a pending driver update state. Windows needs a restart before installing the new driver.");
+                        ShowPawnIORestartRequiredMessage(LanguageManager.T("UI.PawnIOPendingReboot"));
                         return false;
                     }
 
                     if (manualResult == DriverOperationResult.Success || IsPawnIOReadyAfterInstall())
                     {
-                        ShowMessageBox(IsChinese ? "PawnIO 驱动已安装。请重启软件。" : "PawnIO driver installed. Please restart.", 
-                                       IsChinese ? "安装成功" : "Success", MessageBoxIcon.Information);
+                        ShowMessageBox(LanguageManager.T("UI.PawnIOInstalledRestartApp"),
+                                       LanguageManager.T("UI.InstallSuccessTitle"), MessageBoxIcon.Information);
                         try { File.Delete(setupPath); } catch { }
                         _onReloadRequired?.Invoke();
                         return true;
                     }
                     else
                     {
-                        ShowMessageBox(IsChinese ? "未检测到驱动安装。请重启尝试。" : "Driver not detected. Please restart.", 
-                                       IsChinese ? "未完成" : "Not Completed", MessageBoxIcon.Warning);
+                        ShowMessageBox(LanguageManager.T("UI.DriverNotDetected"),
+                                       LanguageManager.T("UI.NotCompletedTitle"), MessageBoxIcon.Warning);
                     }
                 }
 
@@ -489,8 +465,8 @@ namespace LiteMonitor.src.SystemServices
             {
                 // 成功处理
                 try { File.Delete(setupPath); } catch { }
-                ShowMessageBox(IsChinese ? "PawnIO 驱动安装成功！\n 稍后软件将自动恢复CPU温度等数据监控" : "PawnIO driver installed!\nCPU temperature monitoring will be restored automatically.", 
-                               IsChinese ? "成功" : "Success", MessageBoxIcon.Information);
+                ShowMessageBox(LanguageManager.T("UI.PawnIOInstalledSuccess"),
+                               LanguageManager.T("UI.SuccessTitle"), MessageBoxIcon.Information);
                 _onReloadRequired?.Invoke();
                 return true;
             }
@@ -618,9 +594,9 @@ namespace LiteMonitor.src.SystemServices
         private string GetPawnIODialogTitle(PawnIOCheckResult check)
         {
             if (check.Status == PawnIOCheckStatus.Outdated)
-                return IsChinese ? "检测到 PawnIO 驱动版本较旧" : "PawnIO Driver Update Available";
+                return LanguageManager.T("UI.PawnIOOutdatedTitle");
 
-            return IsChinese ? "检测到电脑缺失CPU依赖驱动" : "PawnIO Driver Missing";
+            return LanguageManager.T("UI.PawnIOMissingTitle");
         }
 
         private string GetPawnIODialogDescription(PawnIOCheckResult check)
@@ -628,29 +604,25 @@ namespace LiteMonitor.src.SystemServices
             if (check.Status == PawnIOCheckStatus.Outdated)
             {
                 string currentVersion = GetInstalledPawnIOVersionText(check);
-                return IsChinese
-                    ? $"当前 PawnIO 驱动版本为 {currentVersion}，建议更新到 {RequiredPawnIOVersion}。\n旧版驱动可能导致 CPU 温度/频率/功耗等数据异常。\n点击“立即安装”自动获取并更新（约3MB）。\n\n安装完成后即可自动恢复CPU监控等功能。"
-                    : $"Current PawnIO driver version is {currentVersion}. Please update to {RequiredPawnIOVersion}.\nOlder drivers may cause abnormal CPU temperature, frequency, or power readings.\nClick 'Install' to update.";
+                return string.Format(LanguageManager.T("UI.PawnIOOutdatedDesc"), currentVersion, RequiredPawnIOVersion);
             }
 
-            return IsChinese
-                ? "电脑缺失CPU的PawnIO驱动\n软件将无法获取CPU的温度/频率/功耗等数据 \n点击“立即安装”自动获取并安装（约3MB）\n\n安装完成后即可自动恢复CPU监控等功能。"
-                : "LiteMonitor needs to install the driver to monitor CPU temperature, frequency, and power consumption.\nClick 'Install' to install.";
+            return LanguageManager.T("UI.PawnIOMissingDesc");
         }
 
         private string GetPawnIOVersionLabel(PawnIOCheckResult check)
         {
             if (check.Status == PawnIOCheckStatus.Outdated)
-                return IsChinese ? $"更新 PawnIO 驱动至 {RequiredPawnIOVersion}" : $"Update PawnIO Driver to {RequiredPawnIOVersion}";
+                return string.Format(LanguageManager.T("UI.PawnIOUpdateVerLabel"), RequiredPawnIOVersion);
 
-            return IsChinese ? "请安装PawnIO驱动" : "Install PawnIO Driver";
+            return LanguageManager.T("UI.PawnIOInstallVerLabel");
         }
 
         private string GetInstalledPawnIOVersionText(PawnIOCheckResult check)
         {
             if (!string.IsNullOrWhiteSpace(check.Installation.VersionText)) return check.Installation.VersionText!;
             if (check.Installation.Version != null) return check.Installation.Version.ToString();
-            return IsChinese ? "未知" : "Unknown";
+            return LanguageManager.T("UI.Unknown");
         }
 
         private bool IsValidExecutable(string path)
@@ -697,7 +669,7 @@ namespace LiteMonitor.src.SystemServices
                     if (proc != null)
                     {
                         await proc.WaitForExitAsync();
-                        Debug.WriteLine($"[安装程序] {Path.GetFileName(fileName)} 退出码: {proc.ExitCode}");
+                        Debug.WriteLine($"[DriverInstaller] {Path.GetFileName(fileName)} exit code: {proc.ExitCode}");
 
                         if (silent && proc.ExitCode == ErrorAlreadyExists)
                             return DriverOperationResult.AlreadyExists;
@@ -718,14 +690,14 @@ namespace LiteMonitor.src.SystemServices
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[安装程序] 第 {i + 1} 次尝试失败: {ex.Message}");
+                    Debug.WriteLine($"[DriverInstaller] Attempt {i + 1} failed: {ex.Message}");
                 }
 
                 // 2. 等待 2 秒后检查注册表 (解决安装延迟或ExitCode不准的问题)
                 await Task.Delay(2000);
                 if (checkReadyAfterExit && IsPawnIOReadyAfterInstall())
                 {
-                    Debug.WriteLine("[安装程序] 通过注册表验证安装成功。");
+                    Debug.WriteLine("[DriverInstaller] Verified installation via registry.");
                     return DriverOperationResult.Success;
                 }
                 
@@ -735,7 +707,7 @@ namespace LiteMonitor.src.SystemServices
                 // 准备重试
                 if (i < maxRetries - 1)
                 {
-                    Debug.WriteLine("[安装程序] 正在重试安装...");
+                    Debug.WriteLine("[DriverInstaller] Retrying installation...");
                 }
             }
             return DriverOperationResult.Failed;
@@ -743,10 +715,8 @@ namespace LiteMonitor.src.SystemServices
 
         private void ShowPawnIORestartRequiredMessage(string description)
         {
-            ShowMessageBox(description + (IsChinese
-                    ? "\n请重启电脑后再打开 LiteMonitor。"
-                    : "\nPlease restart Windows before opening LiteMonitor again."),
-                IsChinese ? "需要重启" : "Restart Required",
+            ShowMessageBox(description + "\n" + LanguageManager.T("UI.RestartWindowsMsg"),
+                LanguageManager.T("UI.RestartRequiredTitle"),
                 MessageBoxIcon.Information);
         }
 

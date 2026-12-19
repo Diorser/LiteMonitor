@@ -33,7 +33,7 @@ namespace LiteMonitor.src.UI.Helpers
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Open Settings Failed: " + ex.Message);
+                    MessageBox.Show(string.Format(LanguageManager.T("UI.OpenSettingsFailed"), ex.Message), LanguageManager.T("UI.ErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             };
             monitorRoot.DropDownItems.Add(pluginMgr);
@@ -44,14 +44,12 @@ namespace LiteMonitor.src.UI.Helpers
             {
                 if (cfg.MaxLimitTipShown) return;
 
-                string msg = cfg.Language == "zh"
-                    ? $"您是首次开启 {name}。\n\n建议设置一下“电脑{name}”实际最大值，让进度条显示更准确。\n\n是否现在去设置？\n\n点“否”将不再提示，程序将在高负载时（如大型游戏时）进行动态学习最大值"
-                    : $"First launch of {name}.\n\nSet the actual maximum value for accurate progress bar display.\n\nGo to settings now?\n\nSelect \"No\" to skip permanently. App will auto-learn max value in high-load scenarios (e.g., gaming).";
+                string msg = string.Format(LanguageManager.T("UI.CalibrationPrompt"), name);
 
                 cfg.MaxLimitTipShown = true;
                 cfg.Save();
 
-                if (MessageBox.Show(msg, "LiteMonitor Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                if (MessageBox.Show(msg, "LiteMonitor", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     try
                     {
@@ -63,7 +61,7 @@ namespace LiteMonitor.src.UI.Helpers
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show("设置面板启动失败: " + ex.Message);
+                        MessageBox.Show(string.Format(LanguageManager.T("UI.OpenSettingsFailed"), ex.Message), LanguageManager.T("UI.ErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }
             }

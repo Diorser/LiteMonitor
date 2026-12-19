@@ -52,11 +52,17 @@ namespace LiteMonitor.src.Core
         private static DateTime _currentMinute = DateTime.MinValue;
         private static DateTime _lastSaveTime = DateTime.MinValue;
         private static readonly Dictionary<string, Accumulator> _currentBucket = new Dictionary<string, Accumulator>(StringComparer.OrdinalIgnoreCase);
+        private static readonly List<string> _enabledKeysBuffer = new List<string>(16);
         private static bool _saveRunning;
 
         public static HardwareHistoryData Data { get; private set; } = new HardwareHistoryData();
 
         public static IEnumerable<string> SupportedKeys => _supportedKeys;
+
+        public static bool ShouldSampleNow()
+        {
+            return (DateTime.Now - _lastSampleTime) >= _sampleInterval;
+        }
 
         public static void Load()
         {
@@ -85,11 +91,12 @@ namespace LiteMonitor.src.Core
             _lastSampleTime = now;
 
             DateTime minute = FloorMinute(now);
-            var enabledKeys = GetEnabledSupportedKeys(cfg).ToList();
-            if (enabledKeys.Count == 0) return;
 
             lock (_dataLock)
             {
+                FillEnabledSupportedKeysUnsafe(cfg, _enabledKeysBuffer);
+                if (_enabledKeysBuffer.Count == 0) return;
+
                 if (_currentMinute == DateTime.MinValue)
                 {
                     _currentMinute = minute;
@@ -100,8 +107,9 @@ namespace LiteMonitor.src.Core
                     _currentMinute = minute;
                 }
 
-                foreach (string key in enabledKeys)
+                for (int i = 0; i < _enabledKeysBuffer.Count; i++)
                 {
+                    string key = _enabledKeysBuffer[i];
                     float? value;
                     try { value = readValue(key); }
                     catch (Exception ex)
@@ -186,15 +194,26 @@ namespace LiteMonitor.src.Core
             }
         }
 
-        private static IEnumerable<string> GetEnabledSupportedKeys(Settings cfg)
+        private static void FillEnabledSupportedKeysUnsafe(Settings cfg, List<string> target)
         {
-            foreach (string key in _supportedKeys)
+            target.Clear();
+            var items = cfg.MonitorItems;
+            for (int i = 0; i < items.Count; i++)
             {
-                bool enabled = cfg.MonitorItems.Any(item =>
-                    item.Key.Equals(key, StringComparison.OrdinalIgnoreCase) &&
-                    (item.VisibleInPanel || item.VisibleInTaskbar));
+                var item = items[i];
+                if (item == null || (!item.VisibleInPanel && !item.VisibleInTaskbar)) continue;
+                if (!_supportedKeys.TryGetValue(item.Key, out var canonicalKey)) continue;
 
-                if (enabled) yield return key;
+                bool duplicate = false;
+                for (int j = 0; j < target.Count; j++)
+                {
+                    if (string.Equals(target[j], canonicalKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) target.Add(canonicalKey);
             }
         }
 
@@ -262,27 +281,35 @@ namespace LiteMonitor.src.Core
 
         private static HardwareHistoryData CloneDataUnsafe()
         {
-            return new HardwareHistoryData
+            var points = new List<HardwareHistoryPoint>(Data.Points.Count);
+            for (int i = 0; i < Data.Points.Count; i++)
             {
-                Points = Data.Points.Select(ClonePoint).ToList()
-            };
+                points.Add(ClonePoint(Data.Points[i]));
+            }
+            return new HardwareHistoryData { Points = points };
         }
 
         private static HardwareHistoryPoint ClonePoint(HardwareHistoryPoint p)
         {
-            return new HardwareHistoryPoint
+            var src = p.Values;
+            var dst = new Dictionary<string, HardwareHistoryValue>(src?.Count ?? 0, StringComparer.OrdinalIgnoreCase);
+            if (src != null)
             {
-                Time = p.Time,
-                Values = (p.Values ?? new Dictionary<string, HardwareHistoryValue>()).ToDictionary(
-                    kv => kv.Key,
-                    kv => new HardwareHistoryValue
+                foreach (var kv in src)
+                {
+                    dst[kv.Key] = new HardwareHistoryValue
                     {
                         Avg = kv.Value.Avg,
                         Max = kv.Value.Max,
                         Min = kv.Value.Min,
                         Count = kv.Value.Count
-                    },
-                    StringComparer.OrdinalIgnoreCase)
+                    };
+                }
+            }
+            return new HardwareHistoryPoint
+            {
+                Time = p.Time,
+                Values = dst
             };
         }
 

@@ -75,21 +75,39 @@ namespace LiteMonitor.src.Plugins
                                 InfoService.Instance.InjectValue(itemKey, PluginConstants.STATUS_LOADING);
                             }
                             // ★★★ [新增] 顺便注入默认单位，这样 MetricUtils 就能查到了 ★★★
-                            InfoService.Instance.InjectValue(itemKey + ".Unit", output.Unit);
+                            string outputUnit = PluginLocalization.GetOutputUnit(tmpl, output);
+                            string rawInjectKey = inst.Id + keySuffix + "." + output.Key;
+                            InfoService.Instance.InjectValue(itemKey + ".Unit", outputUnit);
+                            InfoService.Instance.InjectValue(rawInjectKey + ".Unit", outputUnit);
 
                             var item = settings.MonitorItems.FirstOrDefault(x => x.Key == itemKey);
 
-                            string labelPattern = output.Label;
-                            if (string.IsNullOrEmpty(labelPattern)) labelPattern = (tmpl.Meta.Name) + " " + output.Key;
+                            string tmplName = PluginLocalization.GetTemplateName(tmpl);
+                            string labelPattern = PluginLocalization.GetOutputLabel(tmpl, output);
+                            if (string.IsNullOrEmpty(labelPattern)) labelPattern = tmplName + " " + output.Key;
+                            string shortPattern = PluginLocalization.GetOutputShortLabel(tmpl, output);
 
                             string finalName = PluginProcessor.ResolveTemplate(labelPattern, mergedInputs);
-                            string finalShort = PluginProcessor.ResolveTemplate(output.ShortLabel, mergedInputs);
+                            string finalShort = PluginProcessor.ResolveTemplate(shortPattern, mergedInputs);
+                            string safeLabel = !string.IsNullOrEmpty(finalName) ? finalName : (tmplName + " " + output.Key);
+                            string safeShort = !string.IsNullOrEmpty(finalShort) ? finalShort : output.Key;
+
+                            if (!safeLabel.Contains("{{"))
+                            {
+                                string propLabelKey = "PROP.Label." + itemKey;
+                                if (InfoService.Instance.GetValue(propLabelKey) != safeLabel)
+                                    InfoService.Instance.InjectValue(propLabelKey, safeLabel);
+                            }
+                            if (!safeShort.Contains("{{"))
+                            {
+                                string propShortKey = "PROP.ShortLabel." + itemKey;
+                                if (InfoService.Instance.GetValue(propShortKey) != safeShort)
+                                    InfoService.Instance.InjectValue(propShortKey, safeShort);
+                            }
 
                             if (item == null)
                             {
                                 // Create New Item
-                                string safeLabel = !string.IsNullOrEmpty(finalName) ? finalName : (tmpl.Meta.Name + " " + output.Key);
-                                string safeShort = !string.IsNullOrEmpty(finalShort) ? finalShort : output.Key;
 
                                 // [Optimization] Smart Insert: Follow last sibling based on SortIndex
                                 string prefix = PluginConstants.DASH_PREFIX + inst.Id + ".";
@@ -115,8 +133,8 @@ namespace LiteMonitor.src.Plugins
                                     DynamicLabel = safeLabel,
                                     TaskbarLabel = "", // Auto mode
                                     DynamicTaskbarLabel = safeShort,
-                                    UnitPanel = output.Unit,
-                                    UnitTaskbar = output.Unit, // [Fix] Sync Unit to Taskbar as well
+                                    UnitPanel = outputUnit,
+                                    UnitTaskbar = outputUnit, // [Fix] Sync Unit to Taskbar as well
                                     VisibleInPanel = true,
                                     SortIndex = nextSort,
                                     TaskbarSortIndex = nextTbSort,
@@ -127,14 +145,20 @@ namespace LiteMonitor.src.Plugins
                             else
                             {
                                 // Update Existing Item
-                                string safeLabel = !string.IsNullOrEmpty(finalName) ? finalName : (tmpl.Meta.Name + " " + output.Key);
-                                string safeShort = !string.IsNullOrEmpty(finalShort) ? finalShort : output.Key;
-
                                 if (item.DynamicLabel != safeLabel) { item.DynamicLabel = safeLabel; changed = true; }
                                 if (item.DynamicTaskbarLabel != safeShort) { item.DynamicTaskbarLabel = safeShort; changed = true; }
-                                // ★★★ [建议] 注释掉下面这两行，防止重启后强制覆盖用户的设置 ★★★
-                                // if (item.UnitPanel != output.Unit) { item.UnitPanel = output.Unit; changed = true; }
-                                // if (item.UnitTaskbar != output.Unit) { item.UnitTaskbar = output.Unit; changed = true; } // [Fix] Sync Unit to Taskbar as well
+
+                                string unitKey = $"Plugins.{tmpl.Id}.Outputs.{output.Key}.Unit";
+                                if (ShouldRefreshPluginUnit(item.UnitPanel, output.Unit, unitKey) && item.UnitPanel != outputUnit)
+                                {
+                                    item.UnitPanel = outputUnit;
+                                    changed = true;
+                                }
+                                if (ShouldRefreshPluginUnit(item.UnitTaskbar, output.Unit, unitKey) && item.UnitTaskbar != outputUnit)
+                                {
+                                    item.UnitTaskbar = outputUnit;
+                                    changed = true;
+                                }
                             }
                         }
                     }
@@ -210,29 +234,35 @@ namespace LiteMonitor.src.Plugins
                                                 mergedInputs[input.Key] = input.DefaultValue;
                                     }
 
+                                    string tmplName = PluginLocalization.GetTemplateName(tmpl);
                                     string labelPattern;
                                     if (targetField == "short_label")
-                                        labelPattern = output.ShortLabel;
+                                        labelPattern = PluginLocalization.GetOutputShortLabel(tmpl, output);
                                     else
-                                        labelPattern = output.Label;
-
-                                    if (string.IsNullOrEmpty(labelPattern)) labelPattern = tmpl.Meta.Name;
+                                        labelPattern = PluginLocalization.GetOutputLabel(tmpl, output);
 
                                     string resolved = PluginProcessor.ResolveTemplate(labelPattern, mergedInputs);
 
                                     if (string.IsNullOrEmpty(resolved) || resolved.Contains("{{"))
-                                        return tmpl.Meta.Name + " " + output.Key;
+                                        return tmplName + " " + output.Key;
 
                                     return resolved;
                                 }
                             }
                         }
-                        return tmpl.Meta.Name;
+                        return PluginLocalization.GetTemplateName(tmpl);
                     }
                 }
             }
             catch { }
             return "";
+        }
+
+        private static bool ShouldRefreshPluginUnit(string? currentUnit, string? rawTemplateUnit, string langUnitKey)
+        {
+            if (string.IsNullOrEmpty(currentUnit)) return true;
+            if (string.Equals(currentUnit, rawTemplateUnit, StringComparison.Ordinal)) return true;
+            return LanguageManager.MatchesAnyLanguageValue(langUnitKey, currentUnit);
         }
 
         private static readonly Regex _varsRegex = new Regex(@"\{\{(.+?)\}\}", RegexOptions.Compiled);

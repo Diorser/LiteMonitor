@@ -34,7 +34,6 @@ namespace LiteMonitor
         
         private CancellationTokenSource? _cts;
         private Stopwatch _speedWatch;
-        private bool IsChinese => _settings?.Language?.ToLower() == "zh";
 
         public UpdateDialog(DownloadContext context, Settings settings)
         {
@@ -47,7 +46,7 @@ namespace LiteMonitor
             _sortedUrls = new List<string>(_context.Urls);
 
             // 初始化 UI
-            this.Text = IsChinese ? $"⚡️LiteMonitor - {_context.Title}" : $"⚡️LiteMonitor - {_context.Title}";
+            this.Text = $"⚡️LiteMonitor - {_context.Title}";
             lblVersion.Text = _context.VersionLabel;
             
             // 富文本设置 (必须在设置文本之前/之间正确处理)
@@ -68,13 +67,13 @@ namespace LiteMonitor
             // rtbChangelog.Left = ...
             
             // 设置按钮文本
-            btnUpdate.Text = IsChinese ? 
-                (_context.ActionButtonText == "Update" ? "立即更新" : "立即安装") : 
-                _context.ActionButtonText;
+            btnUpdate.Text = _context.ActionButtonText == "Update"
+                ? LanguageManager.T("UI.UpdateNow")
+                : LanguageManager.T("UI.InstallNow");
                 
-            label1.Text = _context.Title; // 修复: 直接使用 Context 中的标题，避免英文环境下被错误覆盖
-            btnCancel.Text = IsChinese ? "取消" : "Cancel";
-            lblStatus.Text = IsChinese ? "准备就绪" : "Ready";
+            label1.Text = !string.IsNullOrEmpty(_context.Title) ? _context.Title : LanguageManager.T("UI.NewVersionBanner");
+            btnCancel.Text = LanguageManager.T("UI.Cancel");
+            lblStatus.Text = LanguageManager.T("UI.Ready");
 
             // 防止自动聚焦文本框 (将焦点设为按钮)
             this.ActiveControl = btnUpdate;
@@ -96,8 +95,8 @@ namespace LiteMonitor
             }
             catch (Exception ex)
             {
-                string title = IsChinese ? "错误" : "Error";
-                string msg = IsChinese ? $"无法打开链接：{e.LinkText}\n错误：{ex.Message}" : $"Cannot open link: {e.LinkText}\nError: {ex.Message}";
+                string title = LanguageManager.T("UI.ErrorTitle");
+                string msg = string.Format(LanguageManager.T("UI.OpenLinkFailed"), e.LinkText, ex.Message);
                 
                 MessageBox.Show(msg, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
@@ -121,8 +120,8 @@ namespace LiteMonitor
         {
             if (_cts != null && e.CloseReason == CloseReason.UserClosing)
             {
-                string msg = IsChinese ? "正在下载更新，确定要取消吗？" : "Download in progress. Are you sure you want to cancel?";
-                string title = IsChinese ? "提示" : "Confirmation";
+                string msg = LanguageManager.T("UI.CancelDownloadConfirm");
+                string title = LanguageManager.T("UI.ConfirmTitle");
                 
                 if (MessageBox.Show(msg, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
                 {
@@ -175,7 +174,7 @@ namespace LiteMonitor
                             if (!_sortedUrls.Contains(url)) _sortedUrls.Add(url);
                         }
                     }
-                    Debug.WriteLine($"[更新弹窗] 镜像源排序完成: {string.Join(", ", _sortedUrls)}");
+                    Debug.WriteLine($"[UpdateDialog] Mirrors sorted: {string.Join(", ", _sortedUrls)}");
                 }
             }
             catch { }
@@ -212,9 +211,7 @@ namespace LiteMonitor
 
                     try
                     {
-                        lblStatus.Text = _settings?.Language?.ToLower() == "zh" 
-                            ? $"正在连接下载服务器..." 
-                            : $"Connecting to server...";
+                        lblStatus.Text = LanguageManager.T("UI.ConnectingServer");
 
                         // 安装包下载使用系统默认证书校验，证书异常时由现有逻辑尝试其他镜像。
                         var handler = new SocketsHttpHandler();
@@ -287,7 +284,7 @@ namespace LiteMonitor
                     {
                         lastError = ex;
                         if (ex is OperationCanceledException) throw;
-                        lblStatus.Text = _settings?.Language?.ToLower() == "zh" ? "切换下载源..." : "Switching mirror...";
+                        lblStatus.Text = LanguageManager.T("UI.SwitchingMirror");
                         continue; 
                     }
                 }
@@ -318,31 +315,29 @@ namespace LiteMonitor
             {
                 // 用户取消，清理残留文件
                 CleanupPartialFile();
-                bool isZh = _settings?.Language?.ToLower() == "zh";
-                lblStatus.Text = isZh ? "已取消下载" : "Download Canceled";
+                lblStatus.Text = LanguageManager.T("UI.DownloadCanceled");
                 btnUpdate.Enabled = true;
-                btnUpdate.Text = IsChinese ? 
-                    (_context.ActionButtonText == "Update" ? "立即更新" : "立即安装") : 
-                    _context.ActionButtonText;
+                btnUpdate.Text = _context.ActionButtonText == "Update"
+                    ? LanguageManager.T("UI.UpdateNow")
+                    : LanguageManager.T("UI.InstallNow");
                 btnCancel.Enabled = true; // 确保取消按钮可用
-                btnCancel.Text = isZh ? "关闭" : "Close";
+                btnCancel.Text = LanguageManager.T("UI.Close");
                 progress.Value = 0;
                 progress.Style = ProgressBarStyle.Blocks;
             }
             catch (Exception ex)
             {
                 CleanupPartialFile();
-                bool isZh = _settings?.Language?.ToLower() == "zh";
-                string errTitle = isZh ? "错误" : "Error";
-                string errMsg = isZh ? $"下载失败：\n{ex.Message}" : $"Download failed:\n{ex.Message}";
+                string errTitle = LanguageManager.T("UI.ErrorTitle");
+                string errMsg = string.Format(LanguageManager.T("UI.DownloadFailed"), ex.Message);
                 
                 MessageBox.Show(errMsg, errTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 
                 // 重置 UI
                 btnUpdate.Enabled = true;
-                btnUpdate.Text = isZh ? "重试" : "Retry";
+                btnUpdate.Text = LanguageManager.T("UI.Retry");
                 btnCancel.Enabled = true;
-                btnCancel.Text = isZh ? "关闭" : "Close"; // 失败时也应显示"关闭"
+                btnCancel.Text = LanguageManager.T("UI.Close");
                 progress.Value = 0;
             }
             finally
@@ -381,9 +376,8 @@ namespace LiteMonitor
             // ★★★ 3. 最终检查 ★★★
             if (string.IsNullOrEmpty(updater) || !File.Exists(updater))
             {
-                bool isZh = _settings?.Language?.ToLower() == "zh";
-                string msg = isZh ? $"找不到更新程序，请尝试重新安装。\nSearch Path: {resourcesDir}" : $"Updater not found, please reinstall.\nSearch Path: {resourcesDir}";
-                string title = isZh ? "文件丢失" : "File Missing";
+                string msg = string.Format(LanguageManager.T("UI.UpdaterNotFound"), resourcesDir);
+                string title = LanguageManager.T("UI.FileMissingTitle");
                 
                 MessageBox.Show(msg, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
@@ -392,7 +386,7 @@ namespace LiteMonitor
             var psi = new ProcessStartInfo
             {
                 FileName = updater,
-                Arguments = $"\"{_context.SavePath}\"", // 传递 ZIP 路径
+                Arguments = $"\"{_context.SavePath}\" \"{LanguageManager.CurrentLang}\"", // 传递 ZIP 路径与语言代码
                 WorkingDirectory = AppContext.BaseDirectory // 显式指定工作目录
             };
 
@@ -419,20 +413,20 @@ namespace LiteMonitor
                 // ★★★ 捕获 Error 1223: 操作已被用户取消 ★★★
                 // 用户在 UAC 弹窗点了“否”，我们要静默处理，不要弹错误窗
                 // 恢复界面状态，允许用户再次点击
-                bool isZh = _settings?.Language?.ToLower() == "zh";
                 btnUpdate.Enabled = true;
-                btnUpdate.Text = isZh ? "立即更新" : "Update";
+                btnUpdate.Text = _context.ActionButtonText == "Update"
+                    ? LanguageManager.T("UI.UpdateNow")
+                    : LanguageManager.T("UI.InstallNow");
             }
             catch (Exception ex)
             {
-                bool isZh = _settings?.Language?.ToLower() == "zh";
-                string msg = isZh ? $"启动更新程序失败：\n{ex.Message}" : $"Failed to start updater:\n{ex.Message}";
-                string title = isZh ? "错误" : "Error";
+                string msg = string.Format(LanguageManager.T("UI.StartUpdaterFailed"), ex.Message);
+                string title = LanguageManager.T("UI.ErrorTitle");
                 
                 MessageBox.Show(msg, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 // 恢复按钮状态
                 btnUpdate.Enabled = true;
-                btnUpdate.Text = isZh ? "重试" : "Retry";
+                btnUpdate.Text = LanguageManager.T("UI.Retry");
             }
         }
 

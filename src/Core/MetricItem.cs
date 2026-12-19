@@ -20,9 +20,14 @@ namespace LiteMonitor
 
         private string _key = "";
         
-        // [Optimization] 缓存 InfoService 查找键
+        // [Optimization] 缓存 InfoService 查找键与指标元数据
         private string? _dashColorKey;
+        private string? _dashSubKey;
+        private MetricType _metricType = MetricType.Unknown;
+        private bool _isBat;
         private const string PluginPrefix = "DASH.";
+
+        internal string? DashSubKey => _dashSubKey;
 
         public string Key 
         { 
@@ -30,17 +35,21 @@ namespace LiteMonitor
             set 
             {
                 _key = UIUtils.Intern(value);
+                _metricType = MetricUtils.GetType(_key);
+                _isBat = _key.StartsWith("BAT", StringComparison.OrdinalIgnoreCase);
+
                 // 预计算查找键
-                // [Fix] 使用 OrdinalIgnoreCase 并正确处理可空性
                 if (_key.StartsWith(PluginPrefix, StringComparison.OrdinalIgnoreCase))
                 {
-                    // 移除 "DASH." 前缀 (长度=5) 并追加 ".Color"
-                    // 使用 Span 避免中间子字符串分配 (CA1845)
                     _dashColorKey = UIUtils.Intern(string.Concat(_key.AsSpan(PluginPrefix.Length), ".Color".AsSpan()));
+                    _dashSubKey = _key.StartsWith(PluginPrefix, StringComparison.Ordinal)
+                        ? UIUtils.Intern(_key.Substring(PluginPrefix.Length))
+                        : null;
                 }
                 else
                 {
                     _dashColorKey = null;
+                    _dashSubKey = null;
                 }
             } 
         }
@@ -84,6 +93,8 @@ namespace LiteMonitor
         private (bool Ac, bool Charging) _cachedPowerState = (false, false); // [Fix] 缓存完整电源状态
         private string _cachedNormalText = "";       // 完整文本 (值+单位)
         private string _cachedHorizontalText = "";   // 完整横屏文本
+        private bool _normalValid = false;
+        private bool _horizontalValid = false;
         
         // ★★★ [新增] 分离缓存 ★★★
         public string CachedValueText { get; private set; } = "";
@@ -121,28 +132,32 @@ namespace LiteMonitor
 
             // 2. Load Config (Optimized)
             var cfg = BoundConfig;
+            Settings? globalCfg = null;
             if (cfg == null)
             {
-                 // Fallback: This should rarely happen if initialized correctly
-                 cfg = Settings.Load().MonitorItems.FirstOrDefault(x => x.Key == Key);
+                globalCfg = Settings.Load();
+                var items = globalCfg.MonitorItems;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i].Key == Key) { cfg = items[i]; break; }
+                }
             }
             
             string? userFormat = isHorizontal ? cfg?.UnitTaskbar : cfg?.UnitPanel;
             HasCustomUnit = !string.IsNullOrEmpty(userFormat);
 
             // 3. Return TextValue (Plugin/Dashboard items)
-           if (TextValue != null) 
+            if (TextValue != null) 
             {
                 // [Optimization] 统一使用 MetricUtils 处理单位逻辑
-                // 1. 获取默认单位 (自动处理：插件查InfoService，硬件查表)
                 var ctx = isHorizontal ? MetricUtils.UnitContext.Taskbar : MetricUtils.UnitContext.Panel;
-                string defUnit = MetricUtils.GetUnitStr(Key, null, ctx);
+                string defUnit = MetricUtils.GetUnitStrInternal(Key, _metricType, null, ctx, globalCfg);
 
                 // 2. 确定最终单位 (自动处理：用户设为Null时用默认，否则用自定义)
                 string finalUnit = MetricUtils.GetDisplayUnit(Key, defUnit, userFormat);
 
                 // 3. 智能拼接：如果文本里还没包含这个单位，就拼上去
-                if (!string.IsNullOrEmpty(finalUnit) && !TextValue.EndsWith(finalUnit))
+                if (!string.IsNullOrEmpty(finalUnit) && !TextValue.EndsWith(finalUnit, StringComparison.Ordinal))
                 {
                     return TextValue + finalUnit;
                 }
@@ -151,69 +166,73 @@ namespace LiteMonitor
             }
 
             // 4. Numeric Value Processing (Hardware items)
-            // [Fix] 增加充电状态检查：如果数值变了 OR (是电池相关项 AND 电源状态变了) -> 强制刷新
-            bool isBat = Key.StartsWith("BAT", StringComparison.OrdinalIgnoreCase);
-            var currentPower = MetricUtils.GetPowerStatus();
-            bool powerChanged = isBat && (_cachedPowerState != currentPower);
+            // [Fix] 增加充电状态检查：仅电池项才查询电源状态，避免非电池项每帧调用 GetPowerStatus()
+            (bool Ac, bool Charging) currentPower = default;
+            bool powerChanged = false;
+            if (_isBat)
+            {
+                currentPower = MetricUtils.GetPowerStatus();
+                powerChanged = (_cachedPowerState != currentPower);
+            }
 
             // [Fix] 降低缓存失效阈值：从 0.05 降低到 0.005
-            // 之前的 0.05 太大，导致当数值从 0.06 变为 0.00 时，虽然 DisplayValue 变了，
-            // 但因为 delta (0.06) 刚刚好大于 0.05 可能触发更新，
-            // 但如果是 0.04 -> 0.00，delta=0.04 < 0.05，导致文本缓存不更新，UI 仍显示 0.04。
-            // 考虑到显示精度通常为 0.00，阈值应至少小于 0.01。
-            if (Math.Abs(DisplayValue - _cachedDisplayValue) > 0.005f || powerChanged)
+            bool valueChanged = Math.Abs(DisplayValue - _cachedDisplayValue) > 0.005f || powerChanged;
+            if (valueChanged)
             {
                 _cachedDisplayValue = DisplayValue;
-                if (isBat) _cachedPowerState = currentPower;
+                if (_isBat) _cachedPowerState = currentPower;
+                _normalValid = false;
+                _horizontalValid = false;
 
-                // [Refactor] 使用新的原子函数分别构建普通和紧凑文本
-                
-                // === 1. 更新主界面缓存 (Panel) ===
-                string? userFmtPanel = cfg?.UnitPanel;
-                string valNormal = MetricUtils.GetValueStr(Key, DisplayValue, false, userFmtPanel);
-                string unitNormal = MetricUtils.GetUnitStr(Key, DisplayValue, MetricUtils.UnitContext.Panel);
-                
-                string finalUnitPanel = MetricUtils.GetDisplayUnit(Key, unitNormal, userFmtPanel);
-                _cachedNormalText = valNormal + finalUnitPanel;
-
-                // === 2. 更新任务栏缓存 (Taskbar/Horizontal) ===
-                // 逻辑修正：任务栏模式下，必须使用 Taskbar 上下文 (例如不带 /s)
-                string? userFmtTaskbar = cfg?.UnitTaskbar;
-                bool hasCustomTaskbar = !string.IsNullOrEmpty(userFmtTaskbar);
-                
-                // 自动模式：启用数值压缩 (Compact=true) 和 紧凑单位 (Taskbar Context)
-                // 自定义模式：不做数值压缩 (false)，但单位仍需基于 Taskbar 上下文计算基础值
-                bool compact = !hasCustomTaskbar;
-                
-                string valTaskbar = MetricUtils.GetValueStr(Key, DisplayValue, compact, userFmtTaskbar);
-                string unitTaskbar = MetricUtils.GetUnitStr(Key, DisplayValue, MetricUtils.UnitContext.Taskbar);
-                
-                string finalUnitTaskbar = MetricUtils.GetDisplayUnit(Key, unitTaskbar, userFmtTaskbar);
-                _cachedHorizontalText = valTaskbar + finalUnitTaskbar;
-
-                // 更新公共属性以便调试 (显示当前请求模式的值)
-                if (isHorizontal)
+                globalCfg ??= Settings.Load();
+                if (_dashColorKey == null)
                 {
+                    CachedColorState = MetricUtils.GetStateInternal(Key, _metricType, DisplayValue, globalCfg);
+                }
+                CachedPercent = MetricUtils.GetProgressValueInternal(Key, _metricType, DisplayValue, globalCfg);
+            }
+
+            if (isHorizontal)
+            {
+                if (!_horizontalValid)
+                {
+                    globalCfg ??= Settings.Load();
+                    string? userFmtTaskbar = cfg?.UnitTaskbar;
+                    bool hasCustomTaskbar = !string.IsNullOrEmpty(userFmtTaskbar);
+
+                    var (valTaskbar, unitTaskbar) = MetricUtils.FormatMetricParts(
+                        Key, _metricType, DisplayValue, MetricUtils.UnitContext.Taskbar, userFmtTaskbar, globalCfg);
+
+                    string finalUnitTaskbar = MetricUtils.GetDisplayUnit(Key, unitTaskbar, userFmtTaskbar);
+                    _cachedHorizontalText = string.IsNullOrEmpty(finalUnitTaskbar) ? valTaskbar : valTaskbar + finalUnitTaskbar;
+                    _horizontalValid = true;
+
                     CachedValueText = valTaskbar;
                     CachedUnitText = finalUnitTaskbar;
                     HasCustomUnit = hasCustomTaskbar;
                 }
-                else
+                return _cachedHorizontalText;
+            }
+            else
+            {
+                if (!_normalValid)
                 {
+                    globalCfg ??= Settings.Load();
+                    string? userFmtPanel = cfg?.UnitPanel;
+
+                    var (valNormal, unitNormal) = MetricUtils.FormatMetricParts(
+                        Key, _metricType, DisplayValue, MetricUtils.UnitContext.Panel, userFmtPanel, globalCfg);
+
+                    string finalUnitPanel = MetricUtils.GetDisplayUnit(Key, unitNormal, userFmtPanel);
+                    _cachedNormalText = string.IsNullOrEmpty(finalUnitPanel) ? valNormal : valNormal + finalUnitPanel;
+                    _normalValid = true;
+
                     CachedValueText = valNormal;
                     CachedUnitText = finalUnitPanel;
                     HasCustomUnit = !string.IsNullOrEmpty(userFmtPanel);
                 }
-
-                // Only calculate color if NOT a plugin item (already handled above)
-                if (!Key.StartsWith("DASH."))
-                {
-                    CachedColorState = MetricUtils.GetState(Key, DisplayValue);
-                }
-                
-                CachedPercent = MetricUtils.GetProgressValue(Key, DisplayValue);
+                return _cachedNormalText;
             }
-            return isHorizontal ? _cachedHorizontalText : _cachedNormalText;
         }
 
         public MetricRenderStyle Style { get; set; } = MetricRenderStyle.StandardBar;

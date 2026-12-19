@@ -134,7 +134,7 @@ namespace LiteMonitor.src.UI.SettingsPage
             // 1. Hint Note with Link
             var linkDoc = new LiteLink(LanguageManager.T("Menu.PluginDevGuide"), () => {
                 try { 
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Diorser/LiteMonitor/blob/master/resources/plugins/PLUGIN_DEV_GUIDE.md") { UseShellExecute = true }); 
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PluginLocalization.GetDevGuideUrl()) { UseShellExecute = true });
                 } catch { }
             });
             var hintRow = new LiteActionRow(LanguageManager.T("Menu.PluginHint"), linkDoc);
@@ -201,7 +201,9 @@ namespace LiteMonitor.src.UI.SettingsPage
 
         private void CreatePluginGroup(PluginInstanceConfig inst, PluginTemplate tmpl, bool isDefault, bool? savedState = null)
         {
-            string title = $"{tmpl.Meta.Name} v{tmpl.Meta.Version} (ID: {inst.Id}) by: {tmpl.Meta.Author}";
+            string tmplName = PluginLocalization.GetTemplateName(tmpl);
+            string tmplDesc = PluginLocalization.GetTemplateDesc(tmpl);
+            string title = $"{tmplName} v{tmpl.Meta.Version} (ID: {inst.Id}) by: {tmpl.Meta.Author}";
             var group = new LiteSettingsGroup(title);
 
             // 1. Header Actions
@@ -220,9 +222,9 @@ namespace LiteMonitor.src.UI.SettingsPage
                 group.AddHeaderAction(btnDel);
             }
 
-            if (!string.IsNullOrEmpty(tmpl.Meta.Description))
+            if (!string.IsNullOrEmpty(tmplDesc))
             {
-                 group.AddHint(tmpl.Meta.Description);
+                 group.AddHint(tmplDesc);
             }
 
             // 2. Enable Switch
@@ -241,15 +243,15 @@ namespace LiteMonitor.src.UI.SettingsPage
                 return inst.Enabled;
             };
 
-            var chk = group.AddToggle(this, tmpl.Meta.Name, 
-                getVal, 
-                v => {
-                    if (inst.Enabled != v) {
-                        inst.Enabled = v;
-                        _modifiedInstanceIds.Add(inst.Id);
-                    }
+            var chk = new LiteCheck(getVal(), LanguageManager.T("Menu.Enable"));
+            chk.CheckedChanged += (s, e) => {
+                if (inst.Enabled != chk.Checked) {
+                    inst.Enabled = chk.Checked;
+                    _modifiedInstanceIds.Add(inst.Id);
                 }
-            );
+            };
+            this.RegisterRefresh(() => chk.Checked = getVal());
+            group.AddItem(new LiteSettingsItem(tmplName, chk));
             _toggles[inst.Id] = chk;
 
             // Real-time visibility toggle
@@ -287,7 +289,8 @@ namespace LiteMonitor.src.UI.SettingsPage
                     inst.InputValues.ContainsKey(input.Key) ? inst.InputValues[input.Key] : input.DefaultValue, 
                     "", "", 100, null, HorizontalAlignment.Left
                 );
-                if (!string.IsNullOrEmpty(input.Placeholder)) inputCtrl.Placeholder = input.Placeholder;
+                string inputPlaceholder = PluginLocalization.GetInputPlaceholder(tmpl.Id, input);
+                if (!string.IsNullOrEmpty(inputPlaceholder)) inputCtrl.Placeholder = inputPlaceholder;
 
                 // Direct Binding: Update Model Immediately on Change (Memory Only)
                 inputCtrl.Inner.TextChanged += (s, e) => {
@@ -297,7 +300,7 @@ namespace LiteMonitor.src.UI.SettingsPage
                 // Initial refresh for display (if needed, but constructor sets initial value)
                 // this.RegisterRefresh(() => inputCtrl.Inner.Text = inst.InputValues.ContainsKey(input.Key) ? inst.InputValues[input.Key] : input.DefaultValue);
 
-                var item = new LiteSettingsItem(input.Label, inputCtrl);
+                var item = new LiteSettingsItem(PluginLocalization.GetInputLabel(tmpl.Id, input), inputCtrl);
                 group.AddItem(item);
                 targetVisibles.Add(item);
             }
@@ -348,23 +351,15 @@ namespace LiteMonitor.src.UI.SettingsPage
                     {
                         var val = targetVals.ContainsKey(input.Key) ? targetVals[input.Key] : input.DefaultValue;
                         
+                        string inputLabel = PluginLocalization.GetInputLabel(tmpl.Id, input);
                         if (input.Type == "select" && input.Options != null)
                         {
                             // Manual AddComboPair to capture item
                             var cmb = new LiteComboBox();
                             foreach (var opt in input.Options)
                             {
-                                string label = "";
-                                string vOpt = "";
-                                
-                                // Reflection to get Label/Value (assuming dynamic/object)
-                                Type t = opt.GetType();
-                                var pLabel = t.GetProperty("Label");
-                                var pValue = t.GetProperty("Value");
-                                
-                                if (pLabel != null) label = pLabel.GetValue(opt)?.ToString();
-                                if (pValue != null) vOpt = pValue.GetValue(opt)?.ToString();
-                                
+                                string label = PluginLocalization.GetInputOptionLabel(tmpl.Id, input.Key, opt);
+                                string vOpt = opt.Value;
                                 cmb.AddItem(label, vOpt);
                             }
 
@@ -388,7 +383,7 @@ namespace LiteMonitor.src.UI.SettingsPage
                                 box.DropDownWidth = maxWidth;
                             };
 
-                            var item = new LiteSettingsItem("  " + input.Label, cmb);
+                            var item = new LiteSettingsItem("  " + inputLabel, cmb);
                             group.AddItem(item);
                             targetVisibles.Add(item);
                         }
@@ -399,7 +394,8 @@ namespace LiteMonitor.src.UI.SettingsPage
                                 targetVals.ContainsKey(input.Key) ? targetVals[input.Key] : input.DefaultValue, 
                                 "", "", 120, null, HorizontalAlignment.Center
                             );
-                            if (!string.IsNullOrEmpty(input.Placeholder)) inputCtrl.Placeholder = input.Placeholder;
+                            string inputPlaceholder = PluginLocalization.GetInputPlaceholder(tmpl.Id, input);
+                            if (!string.IsNullOrEmpty(inputPlaceholder)) inputCtrl.Placeholder = inputPlaceholder;
 
                             // Direct Binding: Update Model Immediately on Change (Memory Only)
                             inputCtrl.Inner.TextChanged += (s, e) => {
@@ -407,7 +403,7 @@ namespace LiteMonitor.src.UI.SettingsPage
                                 _modifiedInstanceIds.Add(inst.Id);
                             };
 
-                            var item = new LiteSettingsItem("  " + input.Label, inputCtrl);
+                            var item = new LiteSettingsItem("  " + inputLabel, inputCtrl);
                             group.AddItem(item);
                             targetVisibles.Add(item);
                         }

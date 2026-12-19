@@ -65,6 +65,9 @@ namespace LiteMonitor.src.UI.Helpers
             _pollingTimer = null;
 
             // 重新初始化
+            _isHovering = false;
+            _canShow = false;
+            _ui.SetTooltipHovering(false);
             SetupMode();
         }
 
@@ -156,6 +159,7 @@ namespace LiteMonitor.src.UI.Helpers
             _canShow = false;
             _hoverTimer?.Stop();
             _tooltipForm?.Hide();
+            _ui.SetTooltipHovering(false);
         }
 
         private void OnHoverTimerTick(object? sender, EventArgs e)
@@ -164,6 +168,8 @@ namespace LiteMonitor.src.UI.Helpers
             if (_isHovering)
             {
                 _canShow = true;
+                _ui.SetTooltipHovering(true);
+                _ui.SyncMainGroupsNow();
                 UpdateContent(); // 此时 _canShow 为 true，会触发显示
             }
         }
@@ -179,6 +185,7 @@ namespace LiteMonitor.src.UI.Helpers
             // 如果没有悬浮，直接隐藏（防御性编程，防止 MouseLeave 漏掉）
             if (!_isHovering)
             {
+                _ui.SetTooltipHovering(false);
                 if (_tooltipForm.Visible) _tooltipForm.Hide();
                 return;
             }
@@ -250,30 +257,35 @@ namespace LiteMonitor.src.UI.Helpers
             int maxPixelW = 0;
             // 1. 找到 DASH 组 (插件大本营)
             // 恢复业务逻辑：只针对 DASH 组进行动态宽度测量，避免其他组的长文本误触发宽模式
-            var dashGroup = groups.FirstOrDefault(g => g.GroupName.Equals("DASH", StringComparison.OrdinalIgnoreCase));
+            GroupLayoutInfo? dashGroup = null;
+            for (int i = 0; i < groups.Count; i++)
+            {
+                if (groups[i].GroupName.Equals("DASH", StringComparison.OrdinalIgnoreCase))
+                {
+                    dashGroup = groups[i];
+                    break;
+                }
+            }
 
             if (dashGroup != null)
             {
-                // 优化：在循环外创建 Font 对象，并在使用完毕后释放
-                using (var font = new Font(theme.FontItem.FontFamily.Name, Math.Max(8f, theme.FontItem.Size - 0.5f)))
+                // 复用 UIUtils 缓存字体，避免每次悬停创建/释放 Font
+                var font = UIUtils.GetFont(theme.FontItem.FontFamily.Name, Math.Max(8f, theme.FontItem.Size - 0.5f), false);
+                foreach (var it in dashGroup.Items)
                 {
-                    foreach (var it in dashGroup.Items) 
-                    {
-                        // 排除特定的系统监控项 (保持原有筛选条件)
-                        if (it.Key.IndexOf("DASH.IP", StringComparison.OrdinalIgnoreCase) >= 0||
-                            it.Key.IndexOf("DASH.HOST", StringComparison.OrdinalIgnoreCase) >= 0||
-                            it.Key.IndexOf("DASH.Time", StringComparison.OrdinalIgnoreCase) >= 0||
-                            it.Key.IndexOf("DASH.Uptime", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    // 排除特定的系统监控项 (保持原有筛选条件)
+                    if (it.Key.IndexOf("DASH.IP", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        it.Key.IndexOf("DASH.HOST", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        it.Key.IndexOf("DASH.Time", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        it.Key.IndexOf("DASH.Uptime", StringComparison.OrdinalIgnoreCase) >= 0) continue;
 
-                        string txt = (it.Label ?? it.Key) + it.GetFormattedText(false);
-                        
-                        // 只有当最长项超过 14 个字时，才进行 GDI+ 测量
-                        if (txt.Length > 14)
-                        {
-                            int w = TextRenderer.MeasureText(txt, font, Size.Empty, TextFormatFlags.NoPadding).Width;
-                            if (w > maxPixelW) maxPixelW = w;
-                            // Debug.Write($"[DASH] Text: {txt}, Length: {txt.Length} w={w} \n");
-                        }
+                    string txt = (it.Label ?? it.Key) + it.GetFormattedText(false);
+
+                    // 只有当最长项超过 14 个字时，才进行 GDI+ 测量
+                    if (txt.Length > 14)
+                    {
+                        int w = TextRenderer.MeasureText(txt, font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                        if (w > maxPixelW) maxPixelW = w;
                     }
                 }
             }
@@ -297,6 +309,10 @@ namespace LiteMonitor.src.UI.Helpers
 
         public void Dispose()
         {
+            _isHovering = false;
+            _canShow = false;
+            _ui.SetTooltipHovering(false);
+
             if (_tooltipForm != null)
             {
                 if (!_targetForm.IsDisposed)

@@ -70,7 +70,7 @@ namespace LiteMonitor
                 _scale = g.DpiX / 96.0f;
             }
 
-            Text = LanguageManager.T("Menu.MonitorHistory");
+            Text = LanguageManager.T("Trend.Title");
             Size = new Size(S(980), S(680));
             MinimumSize = new Size(S(900), S(620));
             StartPosition = FormStartPosition.Manual;
@@ -103,7 +103,7 @@ namespace LiteMonitor
                 Dock = DockStyle.Fill,
                 BackColor = C_GridBack,
                 Font = Font,
-                EmptyText = T("暂无历史数据", "No history")
+                EmptyText = LanguageManager.T("Trend.NoHistory")
             };
             Controls.Add(_chart);
             _chart.BringToFront();
@@ -144,21 +144,21 @@ namespace LiteMonitor
                 WrapContents = false
             };
 
-            AddLabel(toolbar, T("分类", "Group"));
-            AddCategoryButton(toolbar, TrendCategory.Temperature, T("温度", "Temp"));
-            AddCategoryButton(toolbar, TrendCategory.Load, T("负载", "Load"));
-            AddCategoryButton(toolbar, TrendCategory.Power, T("功耗", "Power"));
-            AddCategoryButton(toolbar, TrendCategory.Frequency, T("频率", "Clock"));
+            AddLabel(toolbar, LanguageManager.T("Trend.Group"));
+            AddCategoryButton(toolbar, TrendCategory.Temperature, LanguageManager.T("Trend.Temp"));
+            AddCategoryButton(toolbar, TrendCategory.Load, LanguageManager.T("Trend.Load"));
+            AddCategoryButton(toolbar, TrendCategory.Power, LanguageManager.T("Trend.Power"));
+            AddCategoryButton(toolbar, TrendCategory.Frequency, LanguageManager.T("Trend.Clock"));
             AddCategoryButton(toolbar, TrendCategory.Fps, "FPS");
 
             AddSpacer(toolbar, S(18));
-            AddLabel(toolbar, T("范围", "Range"));
-            AddRangeButton(toolbar, TrendRange.Hour1, T("1小时", "1h"));
-            AddRangeButton(toolbar, TrendRange.Day1, T("24小时", "24h"));
-            AddRangeButton(toolbar, TrendRange.Day7, T("7天", "7d"));
+            AddLabel(toolbar, LanguageManager.T("Trend.Range"));
+            AddRangeButton(toolbar, TrendRange.Hour1, LanguageManager.T("Trend.Range1h"));
+            AddRangeButton(toolbar, TrendRange.Day1, LanguageManager.T("Trend.Range24h"));
+            AddRangeButton(toolbar, TrendRange.Day7, LanguageManager.T("Trend.Range7d"));
 
             AddSpacer(toolbar, S(18));
-            string exportText = T("导出 CSV", "Export CSV");
+            string exportText = LanguageManager.T("Trend.ExportCsv");
             var export = CreateButton(exportText, GetTextButtonWidth(exportText, 96));
             export.Click += (_, __) => ExportCsv();
             toolbar.Controls.Add(export);
@@ -201,12 +201,12 @@ namespace LiteMonitor
             grid.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.RowTemplate.Height = S(32);
 
-            AddTextColumn(grid, "Name", T("指标", "Metric"), 140, DataGridViewContentAlignment.MiddleLeft);
-            AddTextColumn(grid, "Current", T("最新", "Latest"), 85);
-            AddTextColumn(grid, "Avg", T("平均", "Average"), 85);
-            AddTextColumn(grid, "Max", T("最高", "Max"), 85);
-            AddTextColumn(grid, "Min", T("最低", "Min"), 85);
-            AddTextColumn(grid, "Count", T("样本", "Samples"), 70);
+            AddTextColumn(grid, "Name", LanguageManager.T("Trend.ColMetric"), 140, DataGridViewContentAlignment.MiddleLeft);
+            AddTextColumn(grid, "Current", LanguageManager.T("Trend.ColLatest"), 85);
+            AddTextColumn(grid, "Avg", LanguageManager.T("Trend.ColAvg"), 85);
+            AddTextColumn(grid, "Max", LanguageManager.T("Trend.ColMax"), 85);
+            AddTextColumn(grid, "Min", LanguageManager.T("Trend.ColMin"), 85);
+            AddTextColumn(grid, "Count", LanguageManager.T("Trend.ColSamples"), 70);
 
             return grid;
         }
@@ -228,8 +228,8 @@ namespace LiteMonitor
             _chart.Title = GetCategoryTitle();
             _chart.Threshold = _category == TrendCategory.Temperature ? _cfg.AlertTempThreshold : null;
             _chart.EmptyText = HasEnabledMetricInCurrentCategory()
-                ? T("暂无历史数据", "No history")
-                : T("当前分类没有开启的监控项", "No enabled metrics in this group");
+                ? LanguageManager.T("Trend.NoHistory")
+                : LanguageManager.T("Trend.NoEnabledMetrics");
             _chart.SetSeries(_currentSeries);
 
             FillSummary();
@@ -366,7 +366,7 @@ namespace LiteMonitor
 
             using var dialog = new SaveFileDialog
             {
-                Title = T("导出硬件趋势", "Export Hardware Trends"),
+                Title = LanguageManager.T("Trend.ExportTitle"),
                 Filter = "CSV (*.csv)|*.csv",
                 FileName = $"HardwareTrend_{DateTime.Now:yyyyMMdd_HHmm}.csv"
             };
@@ -419,12 +419,12 @@ namespace LiteMonitor
         {
             return _category switch
             {
-                TrendCategory.Temperature => T("温度趋势", "Temperature Trend"),
-                TrendCategory.Load => T("负载趋势", "Load Trend"),
-                TrendCategory.Power => T("功耗趋势", "Power Trend"),
-                TrendCategory.Frequency => T("频率趋势", "Clock Trend"),
-                TrendCategory.Fps => T("帧率趋势", "FPS Trend"),
-                _ => T("硬件趋势", "Hardware Trend")
+                TrendCategory.Temperature => LanguageManager.T("Trend.TitleTemp"),
+                TrendCategory.Load => LanguageManager.T("Trend.TitleLoad"),
+                TrendCategory.Power => LanguageManager.T("Trend.TitlePower"),
+                TrendCategory.Frequency => LanguageManager.T("Trend.TitleClock"),
+                TrendCategory.Fps => LanguageManager.T("Trend.TitleFps"),
+                _ => LanguageManager.T("Trend.TitleDefault")
             };
         }
 
@@ -648,11 +648,6 @@ namespace LiteMonitor
                 Color.FromArgb(180, 140, 255)
             };
             return colors[index % colors.Length];
-        }
-
-        private string T(string zh, string en)
-        {
-            return (_cfg.Language ?? "").StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? zh : en;
         }
 
         private int S(int pixel) => (int)(pixel * _scale);

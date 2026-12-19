@@ -143,7 +143,7 @@ namespace LiteMonitor
             // 1. 状态标签 (Status) - 使用主题字体和颜色
             lblStatus = new Label
             {
-                Text = "🌐 Network Speed Test",
+                Text = LanguageManager.T("SpeedTest.Title"),
                 AutoSize = false,
                 Width = Width,
                 Height = ScaleDPI(30), // 增加高度以容纳更大的字体
@@ -157,7 +157,7 @@ namespace LiteMonitor
             // 2. 本地网卡实时/峰值数据显示 (MB/s) - 大幅增大数值字体，缩小单位
             lblLocalSpeed = new Label
             {
-                Text = "Waiting...",
+                Text = LanguageManager.T("SpeedTest.Waiting"),
                 AutoSize = false,
                 Width = Width,
                 Height = ScaleDPI(70), // 进一步增加高度以容纳更大的字体
@@ -171,7 +171,7 @@ namespace LiteMonitor
             // 3. 服务器测速数据显示 (Mbps) - 使用较小字体显示单位
             lblSpeed = new Label
             {
-                Text = "Internet: ↓ 0.0 Mbps ↑ 0.0 Mbps",
+                Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ 0.0 Mbps ↑ 0.0 Mbps",
                 AutoSize = false,
                 Width = Width,
                 Height = ScaleDPI(22), // 适当增加高度
@@ -203,7 +203,7 @@ namespace LiteMonitor
             // 1. 关闭/退出按钮 - 使用主题色
             btnClose = new Button
             {
-                Text = "Exit",
+                Text = LanguageManager.T("SpeedTest.Exit"),
                 Width = ScaleDPI(ButtonWidth),
                 Height = ScaleDPI(ButtonHeight),
                 Top = buttonY,
@@ -219,7 +219,7 @@ namespace LiteMonitor
             // 2. 重试按钮 (使用主题强调色)
             btnRetry = new Button
             {
-                Text = "Retry",
+                Text = LanguageManager.T("SpeedTest.Retry"),
                 Width = ScaleDPI(ButtonWidth),
                 Height = ScaleDPI(ButtonHeight),
                 Top = buttonY,
@@ -277,9 +277,9 @@ namespace LiteMonitor
             // 批量重置 UI 状态
             Invoke(new Action(() =>
             {
-                lblStatus.Text = "🚀 Speed Test Started...";
-                lblSpeed.Text = "Internet: ↓ 0.0 Mbps ↑ 0.0 Mbps";
-                lblLocalSpeed.Text = "Measuring network traffic...";
+                lblStatus.Text = LanguageManager.T("SpeedTest.Started");
+                lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ 0.0 Mbps ↑ 0.0 Mbps";
+                lblLocalSpeed.Text = LanguageManager.T("SpeedTest.MeasuringLocal");
                 lblLocalSpeed.ForeColor = ThemeManager.ParseColor(_currentTheme.Color.ValueSafe);
                 bar.Value = 0;
                 btnClose.Visible = true; // 修改：恢复显示关闭按钮
@@ -411,10 +411,10 @@ namespace LiteMonitor
             {
                 // 移除 btnClose.Visible = false; 这行，让关闭按钮保持默认显示状态
                 btnRetry.Visible = false;
-                lblStatus.Text = "🚀 Speed Test Started...";
-                lblSpeed.Text = "Internet: ↓ 0.0 Mbps ↑ 0.0 Mbps";
+                lblStatus.Text = LanguageManager.T("SpeedTest.Started");
+                lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ 0.0 Mbps ↑ 0.0 Mbps";
                 bar.Value = DownloadStartProgress;
-                lblLocalSpeed.Text = "Connecting to server...";
+                lblLocalSpeed.Text = LanguageManager.T("SpeedTest.Connecting");
                 lblLocalSpeed.ForeColor = ThemeManager.ParseColor(_currentTheme.Color.ValueSafe);
             }));
 
@@ -424,8 +424,8 @@ namespace LiteMonitor
             _currentPhase = SpeedTestPhase.Download;
             Invoke(new Action(() =>
             {
-                lblStatus.Text = "▶ Download Test Starting...";
-                lblSpeed.Text = "Connecting to server...";
+                lblStatus.Text = LanguageManager.T("SpeedTest.DownloadStarting");
+                lblSpeed.Text = LanguageManager.T("SpeedTest.Connecting");
             }));
 
             lastDownload = await RunDownloadPhase(DownloadStartProgress, DownloadEndProgress);
@@ -435,8 +435,8 @@ namespace LiteMonitor
             // ----------------------------------------------------
             Invoke(new Action(() =>
             {
-                lblStatus.Text = "✅ Download Test Complete";
-                lblSpeed.Text = $"Internet: ↓ {lastDownload:F1} Mbps   ↑ 0.0 Mbps";
+                lblStatus.Text = LanguageManager.T("SpeedTest.DownloadComplete");
+                lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ {lastDownload:F1} Mbps   ↑ 0.0 Mbps";
                 lblLocalSpeed.Text = $" ↓ {maxLocalDownload:F1}MB/s   ↑ 0.0MB/s";
                 lblLocalSpeed.ForeColor = ThemeManager.ParseColor(_currentTheme.Color.TextPrimary);
             }));
@@ -447,8 +447,8 @@ namespace LiteMonitor
             _currentPhase = SpeedTestPhase.Upload;
             Invoke(new Action(() =>
             {
-                lblStatus.Text = "▶ Upload Test Starting...";
-                lblSpeed.Text = $"Internet: ↓ {lastDownload:F1} Mbps   ↑ Connecting...";
+                lblStatus.Text = LanguageManager.T("SpeedTest.UploadStarting");
+                lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ {lastDownload:F1} Mbps   ↑ {LanguageManager.T("SpeedTest.ConnectingShort")}";
                 lblLocalSpeed.ForeColor = ThemeManager.ParseColor(_currentTheme.Color.ValueSafe);
             }));
 
@@ -459,8 +459,8 @@ namespace LiteMonitor
             // ----------------------------------------------------
             Invoke(new Action(() =>
             {
-                lblStatus.Text = "✅ Upload Test Complete";
-                lblSpeed.Text = $"Internet: ↓ {lastDownload:F1} Mbps   ↑ {lastUpload:F1} Mbps";
+                lblStatus.Text = LanguageManager.T("SpeedTest.UploadComplete");
+                lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ {lastDownload:F1} Mbps   ↑ {lastUpload:F1} Mbps";
             }));
 
             // ----------------------------------------------------
@@ -469,19 +469,19 @@ namespace LiteMonitor
             _currentPhase = SpeedTestPhase.Complete;
             Invoke(new Action(() =>
             {
-                lblStatus.Text = "🎯 Speed Test Complete";
+                lblStatus.Text = LanguageManager.T("SpeedTest.Complete");
 
                 // 锁定 lblLocalSpeed 为最终峰值
                 lblLocalSpeed.Text = $" ↓ {maxLocalDownload:F1}MB/s   ↑ {maxLocalUpload:F1}MB/s";
                 lblLocalSpeed.ForeColor = ThemeManager.ParseColor(_currentTheme.Color.TextPrimary);
 
                 // 统一显示服务器和本地结果
-                lblSpeed.Text = $"Internet: ↓ {lastDownload:F1} Mbps   ↑ {lastUpload:F1} Mbps";
+                lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ {lastDownload:F1} Mbps   ↑ {lastUpload:F1} Mbps";
 
                 bar.Value = FinalProgress;
 
                 // 测速完成后显示退出和重试按钮
-                btnClose.Text = "Exit";
+                btnClose.Text = LanguageManager.T("SpeedTest.Exit");
                 int totalButtonWidth = (ScaleDPI(ButtonWidth) * 2) + ScaleDPI(ButtonSpacing);
                 int startX = (Width - totalButtonWidth) / 2;
                 btnClose.Left = startX + ScaleDPI(ButtonWidth) + ScaleDPI(ButtonSpacing); // 移动到右侧位置
@@ -519,7 +519,7 @@ namespace LiteMonitor
                     {
                         if (_isDisposed || IsDisposed) return; // 双重检查
                         // 1. 更新速度
-                        lblSpeed.Text = $"Internet: ↓ {speed:F1} Mbps   ↑ 0.0 Mbps";
+                        lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ {speed:F1} Mbps   ↑ 0.0 Mbps";
 
                         // 2. 更新进度条 (基于时间)
                         double timeRatio = (double)now / totalDurationMs;
@@ -533,7 +533,7 @@ namespace LiteMonitor
                         if (remainingSeconds != lastSeconds)
                         {
                             lastSeconds = remainingSeconds;
-                            lblStatus.Text = $"Downloading... ({remainingSeconds}s)";
+                            lblStatus.Text = string.Format(LanguageManager.T("SpeedTest.Downloading"), remainingSeconds);
                         }
                     }));
                 }
@@ -570,7 +570,7 @@ namespace LiteMonitor
                     {
                         if (_isDisposed || IsDisposed) return; // 双重检查
                         // 1. 更新速度
-                        lblSpeed.Text = $"Internet: ↓ {lastDownload:F1} Mbps   ↑ {speed:F1} Mbps";
+                        lblSpeed.Text = $"{LanguageManager.T("SpeedTest.InternetLabel")}: ↓ {lastDownload:F1} Mbps   ↑ {speed:F1} Mbps";
 
                         // 2. 更新进度条 (基于时间)
                         double timeRatio = (double)now / totalDurationMs;
@@ -583,7 +583,7 @@ namespace LiteMonitor
                         if (remainingSeconds != lastSeconds)
                         {
                             lastSeconds = remainingSeconds;
-                            lblStatus.Text = $"Uploading... ({remainingSeconds}s)";
+                            lblStatus.Text = string.Format(LanguageManager.T("SpeedTest.Uploading"), remainingSeconds);
                         }
                     }));
                 }

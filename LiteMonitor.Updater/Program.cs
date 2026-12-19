@@ -1,9 +1,11 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Text; 
+using System.Text;
+using System.Text.Json;
 using System.Threading;
 
 namespace LiteMonitor.Updater
@@ -20,16 +22,18 @@ namespace LiteMonitor.Updater
             if (args.Length == 0) return;
 
             string zipFile = args[0];
+            string? cliLang = args.Length > 1 ? args[1] : null;
             string resourcesDir = AppContext.BaseDirectory;
 
             // ===========================================================
             // 1. 智能定位主程序目录
             // ===========================================================
             string? baseDir = GetMainProgramDirectory(resourcesDir);
+            string lang = ResolveLanguage(cliLang, baseDir);
 
             if (baseDir == null)
             {
-                LogError(resourcesDir, "[Fatal] 找不到 LiteMonitor.exe，更新终止！");
+                LogError(resourcesDir, GetFatalMissingMessage(lang));
                 return;
             }
 
@@ -58,7 +62,7 @@ namespace LiteMonitor.Updater
             }
             catch (Exception ex)
             {
-                LogError(baseDir, "解压失败： " + ex.Message);
+                LogError(baseDir, GetExtractFailedMessage(lang, ex.Message));
                 return;
             }
 
@@ -93,13 +97,13 @@ namespace LiteMonitor.Updater
                     // 使用带重试机制的复制
                     if (!TryCopyFile(srcPath, destPath))
                     {
-                        LogError(baseDir, $"无法覆盖文件 (被占用): {rel}");
+                        LogError(baseDir, GetOverwriteLockedMessage(lang, rel));
                     }
                 }
             }
             catch (Exception ex)
             {
-                LogError(baseDir, "复制更新文件失败：" + ex.Message);
+                LogError(baseDir, GetCopyFailedMessage(lang, ex.Message));
             }
 
             // ===========================================================
@@ -292,6 +296,74 @@ namespace LiteMonitor.Updater
                 Thread.Sleep(200);
             }
         }
+
+        private static string ResolveLanguage(string? cliLang, string? baseDir)
+        {
+            string? candidate = cliLang;
+
+            if (string.IsNullOrWhiteSpace(candidate) && !string.IsNullOrWhiteSpace(baseDir))
+            {
+                try
+                {
+                    string settingsPath = Path.Combine(baseDir, "settings.json");
+                    if (File.Exists(settingsPath))
+                    {
+                        using var doc = JsonDocument.Parse(File.ReadAllText(settingsPath));
+                        if (doc.RootElement.TryGetProperty("Language", out var langProp) &&
+                            langProp.ValueKind == JsonValueKind.String)
+                        {
+                            candidate = langProp.GetString();
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrWhiteSpace(candidate))
+            {
+                candidate = CultureInfo.CurrentUICulture.Name;
+            }
+
+            return NormalizeLang(candidate) ?? "en";
+        }
+
+        private static string? NormalizeLang(string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return null;
+            string norm = code.Trim().Replace('_', '-').ToLowerInvariant();
+            if (norm.StartsWith("zh")) return "zh";
+            if (norm.StartsWith("pt")) return "pt-br";
+            if (norm.StartsWith("en")) return "en";
+            return "en";
+        }
+
+        private static string GetFatalMissingMessage(string lang) => lang switch
+        {
+            "zh" => "[Fatal] 找不到 LiteMonitor.exe，更新终止！",
+            "pt-br" => "[Fatal] LiteMonitor.exe não encontrado, atualização cancelada!",
+            _ => "[Fatal] LiteMonitor.exe not found, update aborted!"
+        };
+
+        private static string GetExtractFailedMessage(string lang, string err) => lang switch
+        {
+            "zh" => "解压失败： " + err,
+            "pt-br" => "Falha ao extrair atualização: " + err,
+            _ => "Failed to extract update: " + err
+        };
+
+        private static string GetOverwriteLockedMessage(string lang, string rel) => lang switch
+        {
+            "zh" => $"无法覆盖文件 (被占用): {rel}",
+            "pt-br" => $"Não foi possível substituir o arquivo (em uso): {rel}",
+            _ => $"Failed to overwrite file (in use): {rel}"
+        };
+
+        private static string GetCopyFailedMessage(string lang, string err) => lang switch
+        {
+            "zh" => "复制更新文件失败：" + err,
+            "pt-br" => "Falha ao copiar os arquivos de atualização: " + err,
+            _ => "Failed to copy update files: " + err
+        };
 
         private static void LogError(string dir, string msg)
         {
