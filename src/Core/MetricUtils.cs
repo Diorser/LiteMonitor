@@ -104,41 +104,43 @@ namespace LiteMonitor.src.Core
         /// </summary>
         public static string GetValueStr(string key, float? value, bool compact = false, string? userFormat = null)
         {
+            return GetValueStrInternal(key, GetType(key), value, compact, userFormat, null);
+        }
+
+        internal static string GetValueStrInternal(string key, MetricType type, float? value, bool compact, string? userFormat, Settings? cfg)
+        {
             float v = value ?? 0.0f;
-            var type = GetType(key);
 
             // 1. 内存特殊处理 (容量 vs 百分比)
             if (type == MetricType.Memory)
             {
-                 var cfg = Settings.Load();
-                 if (cfg.MemoryDisplayMode == 1 && !IsPercentUnitOverride(userFormat)) // 容量模式
-                 {
-                     double totalGB = (key.IndexOf("MEM", StringComparison.OrdinalIgnoreCase) >= 0) 
-                        ? Settings.DetectedRamTotalGB 
+                cfg ??= Settings.Load();
+                if (cfg.MemoryDisplayMode == 1 && !IsPercentUnitOverride(userFormat)) // 容量模式
+                {
+                    double totalGB = (key.IndexOf("MEM", StringComparison.OrdinalIgnoreCase) >= 0)
+                        ? Settings.DetectedRamTotalGB
                         : Settings.DetectedGpuVramTotalGB;
 
-                     if (totalGB > 0)
-                     {
-                         // 转换为字节 -> 格式化 -> 取数值部分
-                         // [Refactor] 使用自适应格式化 (-1)，确保 100GB 时不显示 .0
-                         return FormatDataSizeParts((v / 100.0) * totalGB * 1073741824.0, -1).val;
-                     }
-                 }
+                    if (totalGB > 0)
+                    {
+                        // 转换为字节 -> 格式化 -> 取数值部分
+                        // [Refactor] 使用自适应格式化 (-1)，确保 100GB 时不显示 .0
+                        return FormatDataSizeParts((v / 100.0) * totalGB * 1073741824.0, -1).val;
+                    }
+                }
             }
 
             // 2. 数据量/速度 (自动单位缩放)
             if (type == MetricType.DataSpeed || type == MetricType.DataSize)
             {
-                //return FormatDataSizeParts(v, compact ? -1 : 1).val;
-                return FormatDataSizeParts(v,-1 ).val;
+                return FormatDataSizeParts(v, -1).val;
             }
 
             // 4. 标准模式 (Panel)
-            if (type == MetricType.FPS || type == MetricType.RPM) return $"{v:0}";
-            if (type == MetricType.Frequency) return $"{v/1000f:F1}"; // 频率保持 F1，通常 GHz 需要一位小数
-            
-            // 内存百分比、负载、温度、功耗等
+            if (type == MetricType.FPS || type == MetricType.RPM) return v.ToString("0");
+            if (type == MetricType.Frequency) return (v / 1000f).ToString("F1"); // 频率保持 F1，通常 GHz 需要一位小数
 
+            // 内存百分比、负载、温度、功耗等
             return FormatValueAdaptive(v, -1);
         }
 
@@ -156,14 +158,20 @@ namespace LiteMonitor.src.Core
         {
             if (decimals >= 0)
             {
-                // 固定小数位模式
-                string format = "0." + new string('0', decimals);
-                if (decimals == 0) format = "0";
-                
                 // [Fix] 即使是固定模式，如果数值 >= 99.95，也遵循用户习惯显示为整数
                 // 除非 decimals > 1 (通常是电压/电流等需要高精度的场合)
                 if (val >= 99.95 && decimals <= 1) return val.ToString("0");
-                
+
+                // 固定小数位模式：避免为常见精度分配 new string('0', decimals) 与拼接字符串
+                string format = decimals switch
+                {
+                    0 => "0",
+                    1 => "0.0",
+                    2 => "0.00",
+                    3 => "0.000",
+                    4 => "0.0000",
+                    _ => "0." + new string('0', decimals)
+                };
                 return val.ToString(format);
             }
 
@@ -186,21 +194,24 @@ namespace LiteMonitor.src.Core
         /// </summary>
         public static string GetUnitStr(string key, float? value, UnitContext context)
         {
-            var type = GetType(key);
-            
+            return GetUnitStrInternal(key, GetType(key), value, context, null);
+        }
+
+        internal static string GetUnitStrInternal(string key, MetricType type, float? value, UnitContext context, Settings? cfg)
+        {
             // 1. 内存 (GB vs %)
-            if (type == MetricType.Memory) 
+            if (type == MetricType.Memory)
             {
-                if (Settings.Load().MemoryDisplayMode != 1) return "%";
+                cfg ??= Settings.Load();
+                if (cfg.MemoryDisplayMode != 1) return "%";
                 if (context == UnitContext.SettingsPanel || context == UnitContext.SettingsTaskbar) return "{u}";
 
                 double totalGB = (key.IndexOf("MEM", StringComparison.OrdinalIgnoreCase) >= 0) ? Settings.DetectedRamTotalGB : Settings.DetectedGpuVramTotalGB;
-                
-                return (totalGB > 0 && value.HasValue) 
-                    ? FormatDataSizeParts((value.Value / 100.0) * totalGB * 1073741824.0, -1).unit 
+
+                return (totalGB > 0 && value.HasValue)
+                    ? FormatDataSizeUnit((value.Value / 100.0) * totalGB * 1073741824.0)
                     : "GB";
             }
-            
 
             // 2. 数据 (动态单位)
             if (type == MetricType.DataSpeed || type == MetricType.DataSize)
@@ -214,45 +225,43 @@ namespace LiteMonitor.src.Core
                     return "{u}";
                 }
 
-                // 需要根据数值重新计算单位 (FormatDataSizeParts 开销很小)
-                // UnitContext.Taskbar 对应紧凑模式 -> 整数 (0)
-                // UnitContext.Panel 对应主界面 -> 自适应 (-1)
-                int decimals = (context == UnitContext.Taskbar) ? 0 : -1;
-                string u = FormatDataSizeParts(value ?? 0, decimals).unit;
-                
+                // 仅计算单位，避免冗余数值 ToString 分配
+                string u = FormatDataSizeUnit(value ?? 0);
+
                 if (type == MetricType.DataSpeed)
                     return context == UnitContext.Taskbar ? u : u + "/s";
-                
+
                 return u;
             }
+
             // ★★★ [2] 新增：如果是插件项，去 InfoService 查默认单位 ★★★
             if (key.StartsWith("DASH.", StringComparison.OrdinalIgnoreCase))
             {
-                 // 尝试获取刚才 SyncService 注入的单位
-                 string u = InfoService.Instance.GetValue(key + ".Unit");
-                 if (!string.IsNullOrEmpty(u)) return u;
+                // 尝试获取刚才 SyncService 注入的单位
+                string u = InfoService.Instance.GetValue(key + ".Unit");
+                if (!string.IsNullOrEmpty(u)) return u;
             }
 
-            // 3. 电池充电后缀
-            // [Fix] 仅在真正充电时显示闪电图标 (AcOnline + IsCharging)
-            // 充满电插着电源时 (AcOnline=true, IsCharging=false) 不应显示闪电
-            var pStatus = GetPowerStatus();
-            string suffix = (
-                key.StartsWith("BAT", StringComparison.OrdinalIgnoreCase) 
-                && pStatus.AcOnline 
-                && pStatus.IsCharging // <--- 新增条件
-                && context != UnitContext.SettingsPanel 
-                && context != UnitContext.SettingsTaskbar) ? "⚡" : "";
+            // 3. 电池充电后缀：先守卫 BAT 前缀，避免非电池项调用 GetPowerStatus()
+            string suffix = "";
+            if (key.StartsWith("BAT", StringComparison.OrdinalIgnoreCase)
+                && context != UnitContext.SettingsPanel
+                && context != UnitContext.SettingsTaskbar)
+            {
+                var pStatus = GetPowerStatus();
+                if (pStatus.AcOnline && pStatus.IsCharging)
+                    suffix = "⚡";
+            }
 
             // 4. 标准单位表
             return type switch
             {
-                MetricType.Percent     => "%" + suffix,
+                MetricType.Percent     => suffix.Length == 0 ? "%" : "%" + suffix,
                 MetricType.Temperature => "°C",
                 MetricType.Frequency   => "GHz",
-                MetricType.Power       => "W" + suffix,
-                MetricType.Voltage     => "V" + suffix,
-                MetricType.Current     => "A" + suffix,
+                MetricType.Power       => suffix.Length == 0 ? "W" : "W" + suffix,
+                MetricType.Voltage     => suffix.Length == 0 ? "V" : "V" + suffix,
+                MetricType.Current     => suffix.Length == 0 ? "A" : "A" + suffix,
                 // Taskbar 和 SettingsTaskbar 使用简写
                 MetricType.FPS         => (context == UnitContext.Taskbar || context == UnitContext.SettingsTaskbar) ? "F" : " FPS",
                 MetricType.RPM         => (context == UnitContext.Taskbar || context == UnitContext.SettingsTaskbar) ? "R" : " RPM",
@@ -278,14 +287,63 @@ namespace LiteMonitor.src.Core
 
         public static string GetDisplayUnit(string key, string calculatedUnit, string? userFormat)
         {
-           if (string.IsNullOrEmpty(userFormat))
+            if (string.IsNullOrEmpty(userFormat))
             {
-                if (string.IsNullOrEmpty(userFormat) && userFormat != null) return ""; // Empty = Hide
-                // [Optimization] GetUnitStr already returns the correct unit (e.g., "MB" or "MB/s") based on context.
-                // We don't need to append "/s" here anymore.
+                if (userFormat != null) return ""; // Empty = Hide
                 return calculatedUnit;
             }
-            return userFormat.Contains("{u}") ? userFormat.Replace("{u}", calculatedUnit) : userFormat;
+            return userFormat.Contains("{u}", StringComparison.Ordinal)
+                ? userFormat.Replace("{u}", calculatedUnit, StringComparison.Ordinal)
+                : userFormat;
+        }
+
+        private static string FormatDataSizeUnit(double bytes)
+        {
+            double len = bytes / 1024.0;
+            int order = 0;
+            while (len >= 1000 && order < _dataSizes.Length - 1)
+            {
+                order++;
+                len /= 1024.0;
+            }
+            return _dataSizes[order];
+        }
+
+        internal static (string val, string unit) FormatMetricParts(string key, MetricType type, float value, UnitContext context, string? userFormat, Settings cfg)
+        {
+            if (type == MetricType.DataSpeed || type == MetricType.DataSize)
+            {
+                var (val, u) = FormatDataSizeParts(value, -1);
+                string unit = (type == MetricType.DataSpeed && context != UnitContext.Taskbar) ? u + "/s" : u;
+                return (val, unit);
+            }
+
+            if (type == MetricType.Memory && cfg.MemoryDisplayMode == 1)
+            {
+                double totalGB = (key.IndexOf("MEM", StringComparison.OrdinalIgnoreCase) >= 0)
+                    ? Settings.DetectedRamTotalGB
+                    : Settings.DetectedGpuVramTotalGB;
+
+                if (IsPercentUnitOverride(userFormat))
+                {
+                    string unit = (totalGB > 0)
+                        ? FormatDataSizeUnit((value / 100.0) * totalGB * 1073741824.0)
+                        : "GB";
+                    return (FormatValueAdaptive(value, -1), unit);
+                }
+
+                if (totalGB > 0)
+                {
+                    return FormatDataSizeParts((value / 100.0) * totalGB * 1073741824.0, -1);
+                }
+
+                return (FormatValueAdaptive(value, -1), "GB");
+            }
+
+            return (
+                GetValueStrInternal(key, type, value, context == UnitContext.Taskbar, userFormat, cfg),
+                GetUnitStrInternal(key, type, value, context, cfg)
+            );
         }
         // [Refactor] 统一数据大小格式化逻辑
         
@@ -326,10 +384,14 @@ namespace LiteMonitor.src.Core
         // =========================================================
         public static int GetState(string key, double value)
         {
+            return GetStateInternal(key, GetType(key), value, null);
+        }
+
+        internal static int GetStateInternal(string key, MetricType type, double value, Settings? cfg)
+        {
             if (double.IsNaN(value)) return STATE_SAFE;
             if (key.StartsWith("BAT", StringComparison.OrdinalIgnoreCase) && value < 0) return STATE_SAFE;
 
-            var type = GetType(key);
             double checkValue = value;
 
             // 对于动态范围的指标 (CPU频率, 功耗, 转速, FPS)，
@@ -338,19 +400,18 @@ namespace LiteMonitor.src.Core
             // 否则 4.0GHz 可能永远触发不了阈值。
             if (type is MetricType.Frequency or MetricType.Power or MetricType.RPM or MetricType.FPS or MetricType.Voltage or MetricType.Current)
             {
-                 // [Refactor] Use GetAdaptivePercentage directly since we are already inside the adaptive type check block
-                 checkValue = GetAdaptivePercentage(key, value) * 100.0;
+                checkValue = GetAdaptivePercentageInternal(key, value, cfg) * 100.0;
 
-                 if (checkValue >= 90) return STATE_CRIT;
-                 if (checkValue >= 80) return STATE_WARN;
-                 return STATE_SAFE;
+                if (checkValue >= 90) return STATE_CRIT;
+                if (checkValue >= 80) return STATE_WARN;
+                return STATE_SAFE;
             }
             else if (type is MetricType.DataSpeed or MetricType.DataSize)
             {
                 checkValue = value / 1048576.0; // To MB
             }
 
-            var (warn, crit) = GetThresholds(key);
+            var (warn, crit) = GetThresholdsInternal(key, type, cfg);
 
             // 电池低电量反向判断
             if (key.Equals("BAT.Percent", StringComparison.OrdinalIgnoreCase))
@@ -368,14 +429,18 @@ namespace LiteMonitor.src.Core
 
         public static (double warn, double crit) GetThresholds(string key)
         {
-            var cfg = Settings.Load();
+            return GetThresholdsInternal(key, GetType(key), null);
+        }
+
+        private static (double warn, double crit) GetThresholdsInternal(string key, MetricType type, Settings? cfg)
+        {
+            cfg ??= Settings.Load();
             var th = cfg.Thresholds;
-            var type = GetType(key);
 
             return type switch
             {
                 MetricType.Temperature => (th.Temp.Warn, th.Temp.Crit),
-                MetricType.DataSpeed => key.StartsWith("NET") 
+                MetricType.DataSpeed => key.StartsWith("NET", StringComparison.Ordinal)
                     ? (key.IndexOf("UP", StringComparison.OrdinalIgnoreCase) >= 0 ? (th.NetUpMB.Warn, th.NetUpMB.Crit) : (th.NetDownMB.Warn, th.NetDownMB.Crit))
                     : (th.DiskIOMB.Warn, th.DiskIOMB.Crit),
                 MetricType.DataSize => (key.IndexOf("UP", StringComparison.OrdinalIgnoreCase) >= 0 ? (th.DataUpMB.Warn, th.DataUpMB.Crit) : (th.DataDownMB.Warn, th.DataDownMB.Crit)),
@@ -390,13 +455,15 @@ namespace LiteMonitor.src.Core
         /// </summary>
         public static double GetProgressValue(string key, double value)
         {
-            // 1. 获取基础百分比 (自适应或归一化)
-            // [Refactor] Inlined GetUnifiedPercent logic
-            var type = GetType(key);
+            return GetProgressValueInternal(key, GetType(key), value, null);
+        }
+
+        internal static double GetProgressValueInternal(string key, MetricType type, double value, Settings? cfg)
+        {
             double rawPct;
-            
+
             if (type is MetricType.Frequency or MetricType.Power or MetricType.RPM or MetricType.FPS or MetricType.Voltage or MetricType.Current)
-                rawPct = GetAdaptivePercentage(key, value);
+                rawPct = GetAdaptivePercentageInternal(key, value, cfg);
             else
                 rawPct = value / 100.0;
 
@@ -410,7 +477,12 @@ namespace LiteMonitor.src.Core
 
         public static double GetAdaptivePercentage(string key, double val)
         {
-            var cfg = Settings.Load();
+            return GetAdaptivePercentageInternal(key, val, null);
+        }
+
+        private static double GetAdaptivePercentageInternal(string key, double val, Settings? cfg)
+        {
+            cfg ??= Settings.Load();
             float max = 1.0f;
 
             if (key == "CPU.Clock") max = cfg.RecordedMaxCpuClock;

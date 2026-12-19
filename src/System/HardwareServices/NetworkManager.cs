@@ -239,8 +239,12 @@ namespace LiteMonitor.src.SystemServices
             // ★★★ [漏掉的部分] B. 尝试启动时缓存 (Settings 中的记录) ★★★
             if (_cachedNetHw == null && !string.IsNullOrEmpty(cfg.LastAutoNetwork))
             {
-                // 尝试直接找上次记住的网卡
-                var savedHw = computer.Hardware.FirstOrDefault(h => h.Name == cfg.LastAutoNetwork);
+                // 尝试直接找上次记住的网卡（避免 LINQ 闭包分配）
+                IHardware? savedHw = null;
+                foreach (var h in computer.Hardware)
+                {
+                    if (h.Name == cfg.LastAutoNetwork) { savedHw = h; break; }
+                }
                 if (savedHw != null)
                 {
                     // 找到了！直接设为缓存，跳过全盘扫描
@@ -255,15 +259,16 @@ namespace LiteMonitor.src.SystemServices
             double bestScore = double.MinValue;
             ISensor? bestTarget = null;
 
-            foreach (var hw in computer.Hardware.Where(h => h.HardwareType == HardwareType.Network))
+            foreach (var hw in computer.Hardware)
             {
+                if (hw.HardwareType != HardwareType.Network) continue;
                 double penalty = IsVirtualNetwork(hw.Name) ? -1e9 : 0;
                 ISensor? up = null, down = null;
                 foreach (var s in hw.Sensors)
                 {
                     if (s.SensorType != SensorType.Throughput) continue;
-                    if (_upKW.Any(k => SensorMap.Has(s.Name, k))) up ??= s;
-                    if (_downKW.Any(k => SensorMap.Has(s.Name, k))) down ??= s;
+                    if (up == null && MatchesKeywords(s.Name, _upKW)) up = s;
+                    if (down == null && MatchesKeywords(s.Name, _downKW)) down = s;
                 }
                 if (up == null && down == null) continue;
                 double score = (up?.Value ?? 0) + (down?.Value ?? 0) + penalty;
@@ -301,11 +306,13 @@ namespace LiteMonitor.src.SystemServices
         private float? ReadNetworkSensor(IHardware hw, string key, Dictionary<string, float> lastValidMap, object syncLock)
         {
             ISensor? target = null;
+            bool wantUp = (key == "NET.Up");
+            bool wantDown = (key == "NET.Down");
             foreach (var s in hw.Sensors)
             {
                 if (s.SensorType != SensorType.Throughput) continue;
-                if (key == "NET.Up" && _upKW.Any(k => SensorMap.Has(s.Name, k))) { target = s; break; } 
-                if (key == "NET.Down" && _downKW.Any(k => SensorMap.Has(s.Name, k))) { target = s; break; }
+                if (wantUp && MatchesKeywords(s.Name, _upKW)) { target = s; break; }
+                if (wantDown && MatchesKeywords(s.Name, _downKW)) { target = s; break; }
             }
 
             if (target?.Value is float v && !float.IsNaN(v))
@@ -338,8 +345,8 @@ namespace LiteMonitor.src.SystemServices
                 foreach (var s in hw.Sensors)
                 {
                     if (s.SensorType != SensorType.Throughput) continue;
-                    if (_upKW.Any(k => SensorMap.Has(s.Name, k))) state.CachedUpSensor ??= s;
-                    if (_downKW.Any(k => SensorMap.Has(s.Name, k))) state.CachedDownSensor ??= s;
+                    if (state.CachedUpSensor == null && MatchesKeywords(s.Name, _upKW)) state.CachedUpSensor = s;
+                    if (state.CachedDownSensor == null && MatchesKeywords(s.Name, _downKW)) state.CachedDownSensor = s;
                 }
             }
             long lhmUpDelta = (long)((state.CachedUpSensor?.Value ?? 0) * seconds);
@@ -525,6 +532,15 @@ namespace LiteMonitor.src.SystemServices
             foreach (var k in _virtualNicKW)
             {
                 if (name.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
+        }
+
+        private static bool MatchesKeywords(string sensorName, string[] keywords)
+        {
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                if (SensorMap.Has(sensorName, keywords[i])) return true;
             }
             return false;
         }

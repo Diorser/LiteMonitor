@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Linq;
 using System.Windows.Forms;
+using LiteMonitor.src.Core;
 
 namespace LiteMonitor
 {
@@ -37,6 +38,37 @@ namespace LiteMonitor
         private readonly HashSet<string> _hiddenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<LegendHit> _legendHits = new List<LegendHit>();
 
+        // 缓存派生视图与绘图缓冲，消除每次 OnMouseMove / OnPaint 的 LINQ 与 GDI+ 分配
+        private readonly List<TrendChartSeries> _visibleSeries = new List<TrendChartSeries>();
+        private readonly List<DateTime> _allTimes = new List<DateTime>();
+        private readonly HashSet<DateTime> _timeSet = new HashSet<DateTime>();
+        private readonly List<string> _hoverRows = new List<string>(8);
+        private readonly Dictionary<TrendChartSeries, PointF[]> _seriesPointArrays = new Dictionary<TrendChartSeries, PointF[]>();
+        private readonly Dictionary<int, Pen> _dashedLegendPens = new Dictionary<int, Pen>();
+        private readonly StringFormat _legendFormat = new StringFormat
+        {
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = StringFormatFlags.NoWrap,
+            LineAlignment = StringAlignment.Center
+        };
+
+        private Font? _titleFont;
+        private Font? _titleFontSource;
+        private Pen? _thresholdPen;
+        private float _thresholdPenWidth = -1f;
+        private GraphicsPath? _hoverPath;
+
+        private float _cachedRawMin = 0f;
+        private float _cachedRawMax = 100f;
+        private bool _hasSeriesPoints = false;
+
+        private Rectangle _lastPlotRect;
+        private DateTime _lastMinTime;
+        private DateTime _lastMaxTime;
+        private float _lastMinVal;
+        private float _lastMaxVal;
+        private bool _linePointsValid = false;
+
         private DateTime? _hoverTime;
         private string? _highlightKey;
         private int _legendRows = 1;
@@ -54,19 +86,111 @@ namespace LiteMonitor
             Font = new Font("Microsoft YaHei UI", 9F);
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _titleFont?.Dispose();
+                _titleFont = null;
+                _titleFontSource = null;
+                _thresholdPen?.Dispose();
+                _thresholdPen = null;
+                _hoverPath?.Dispose();
+                _hoverPath = null;
+                _legendFormat.Dispose();
+                foreach (var p in _dashedLegendPens.Values) p.Dispose();
+                _dashedLegendPens.Clear();
+            }
+            base.Dispose(disposing);
+        }
+
         public void SetSeries(IEnumerable<TrendChartSeries> series)
         {
             _series.Clear();
-            _series.AddRange(series.Where(s => s.Points.Count > 0));
-            _hiddenKeys.RemoveWhere(key => !_series.Any(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)));
-
-            if (!string.IsNullOrEmpty(_highlightKey) && !_series.Any(s => s.Key.Equals(_highlightKey, StringComparison.OrdinalIgnoreCase)))
+            _seriesPointArrays.Clear();
+            foreach (var s in series)
             {
-                _highlightKey = null;
+                if (s.Points.Count > 0)
+                {
+                    EnsureSortedPoints(s.Points);
+                    _series.Add(s);
+                }
+            }
+            _hiddenKeys.RemoveWhere(key =>
+            {
+                for (int i = 0; i < _series.Count; i++)
+                {
+                    if (_series[i].Key.Equals(key, StringComparison.OrdinalIgnoreCase)) return false;
+                }
+                return true;
+            });
+
+            if (!string.IsNullOrEmpty(_highlightKey))
+            {
+                bool found = false;
+                for (int i = 0; i < _series.Count; i++)
+                {
+                    if (_series[i].Key.Equals(_highlightKey, StringComparison.OrdinalIgnoreCase)) { found = true; break; }
+                }
+                if (!found) _highlightKey = null;
             }
 
             _hoverTime = null;
+            RebuildVisibleCache();
             Invalidate();
+        }
+
+        private static void EnsureSortedPoints(List<TrendChartPoint> points)
+        {
+            for (int i = 1; i < points.Count; i++)
+            {
+                if (points[i].Time < points[i - 1].Time)
+                {
+                    points.Sort((a, b) => a.Time.CompareTo(b.Time));
+                    return;
+                }
+            }
+        }
+
+        private void RebuildVisibleCache()
+        {
+            _visibleSeries.Clear();
+            _timeSet.Clear();
+            _allTimes.Clear();
+            _hasSeriesPoints = false;
+            float min = float.MaxValue;
+            float max = float.MinValue;
+
+            for (int i = 0; i < _series.Count; i++)
+            {
+                var s = _series[i];
+                if (_hiddenKeys.Contains(s.Key)) continue;
+                _visibleSeries.Add(s);
+
+                var pts = s.Points;
+                for (int j = 0; j < pts.Count; j++)
+                {
+                    var p = pts[j];
+                    _timeSet.Add(p.Time);
+                    if (p.Min < min) min = p.Min;
+                    if (p.Avg < min) min = p.Avg;
+                    if (p.Max < min) min = p.Max;
+                    if (p.Min > max) max = p.Min;
+                    if (p.Avg > max) max = p.Avg;
+                    if (p.Max > max) max = p.Max;
+                    _hasSeriesPoints = true;
+                }
+            }
+
+            if (_timeSet.Count > 0)
+            {
+                _allTimes.AddRange(_timeSet);
+                _allTimes.Sort();
+            }
+
+            _cachedRawMin = _hasSeriesPoints ? min : 0f;
+            _cachedRawMax = _hasSeriesPoints ? max : 100f;
+            _linePointsValid = false;
         }
 
         public void SetHighlightedSeries(string? key)
@@ -95,7 +219,7 @@ namespace LiteMonitor
             if (legendKey == null) return;
 
             bool isHidden = _hiddenKeys.Contains(legendKey);
-            if (!isHidden && GetVisibleSeries().Count <= 1) return;
+            if (!isHidden && _visibleSeries.Count <= 1) return;
 
             if (isHidden)
             {
@@ -109,6 +233,7 @@ namespace LiteMonitor
             }
 
             _hoverTime = null;
+            RebuildVisibleCache();
             Invalidate();
         }
 
@@ -128,9 +253,8 @@ namespace LiteMonitor
             }
 
             Cursor = Cursors.Default;
-            var visibleSeries = GetVisibleSeries();
             var plot = GetPlotRect();
-            if (!plot.Contains(e.Location) || visibleSeries.Count == 0)
+            if (!plot.Contains(e.Location) || _visibleSeries.Count == 0)
             {
                 if (_hoverTime.HasValue)
                 {
@@ -140,21 +264,32 @@ namespace LiteMonitor
                 return;
             }
 
-            var times = GetAllTimes();
-            if (times.Count == 0) return;
+            if (_allTimes.Count == 0) return;
 
-            DateTime minTime = times.First();
-            DateTime maxTime = times.Last();
+            DateTime minTime = _allTimes[0];
+            DateTime maxTime = _allTimes[_allTimes.Count - 1];
             double span = Math.Max(1, (maxTime - minTime).TotalSeconds);
             double cursorSeconds = ((double)(e.X - plot.Left) / Math.Max(1, plot.Width)) * span;
             DateTime cursorTime = minTime.AddSeconds(cursorSeconds);
-            DateTime nearest = times.OrderBy(t => Math.Abs((t - cursorTime).TotalSeconds)).First();
+            DateTime nearest = FindNearestTime(_allTimes, cursorTime);
 
             if (_hoverTime != nearest)
             {
                 _hoverTime = nearest;
                 Invalidate();
             }
+        }
+
+        private static DateTime FindNearestTime(List<DateTime> sortedTimes, DateTime target)
+        {
+            int idx = sortedTimes.BinarySearch(target);
+            if (idx >= 0) return sortedTimes[idx];
+            int next = ~idx;
+            if (next <= 0) return sortedTimes[0];
+            if (next >= sortedTimes.Count) return sortedTimes[sortedTimes.Count - 1];
+            DateTime left = sortedTimes[next - 1];
+            DateTime right = sortedTimes[next];
+            return (target - left) <= (right - target) ? left : right;
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -175,8 +310,7 @@ namespace LiteMonitor
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            using (var back = new SolidBrush(BackColor))
-                g.FillRectangle(back, ClientRectangle);
+            g.FillRectangle(UIUtils.GetBrush(BackColor), ClientRectangle);
 
             if (_series.Count == 0)
             {
@@ -186,8 +320,7 @@ namespace LiteMonitor
 
             DrawTitleAndLegend(g);
 
-            var visibleSeries = GetVisibleSeries();
-            if (visibleSeries.Count == 0)
+            if (_visibleSeries.Count == 0 || _allTimes.Count == 0)
             {
                 DrawEmptyText(g);
                 return;
@@ -195,15 +328,8 @@ namespace LiteMonitor
 
             var plot = GetPlotRect();
             var range = GetValueRange();
-            var times = GetAllTimes();
-            if (times.Count == 0)
-            {
-                DrawEmptyText(g);
-                return;
-            }
-
-            DateTime minTime = times.First();
-            DateTime maxTime = times.Last();
+            DateTime minTime = _allTimes[0];
+            DateTime maxTime = _allTimes[_allTimes.Count - 1];
             if (minTime == maxTime) maxTime = minTime.AddMinutes(1);
 
             DrawGrid(g, plot, range.Min, range.Max, minTime, maxTime);
@@ -234,18 +360,44 @@ namespace LiteMonitor
 
         private void DrawEmptyText(Graphics g)
         {
-            using var dimBrush = new SolidBrush(_dimTextColor);
+            var dimBrush = UIUtils.GetBrush(_dimTextColor);
             var size = g.MeasureString(EmptyText, Font);
             g.DrawString(EmptyText, Font, dimBrush, (Width - size.Width) / 2, (Height - size.Height) / 2);
+        }
+
+        private Font GetTitleFont()
+        {
+            if (_titleFont == null || !ReferenceEquals(_titleFontSource, Font))
+            {
+                _titleFont?.Dispose();
+                _titleFont = new Font(Font, FontStyle.Bold);
+                _titleFontSource = Font;
+            }
+            return _titleFont;
+        }
+
+        private Pen GetDashedLegendPen(Color lineColor, float width)
+        {
+            int key = HashCode.Combine(lineColor.ToArgb(), (int)MathF.Round(width * 10f));
+            if (!_dashedLegendPens.TryGetValue(key, out var pen))
+            {
+                if (_dashedLegendPens.Count >= 32)
+                {
+                    foreach (var p in _dashedLegendPens.Values) p.Dispose();
+                    _dashedLegendPens.Clear();
+                }
+                pen = new Pen(lineColor, width) { DashStyle = DashStyle.Dot };
+                _dashedLegendPens[key] = pen;
+            }
+            return pen;
         }
 
         private void DrawTitleAndLegend(Graphics g)
         {
             _legendHits.Clear();
 
-            using var titleBrush = new SolidBrush(_textColor);
-            using var dimBrush = new SolidBrush(_dimTextColor);
-            using var titleFont = new Font(Font, FontStyle.Bold);
+            var titleBrush = UIUtils.GetBrush(_textColor);
+            var titleFont = GetTitleFont();
 
             if (!string.IsNullOrEmpty(Title))
                 g.DrawString(Title, titleFont, titleBrush, S(16), S(12));
@@ -256,8 +408,9 @@ namespace LiteMonitor
             int rowHeight = S(22);
             int rows = 1;
 
-            foreach (var s in _series)
+            for (int i = 0; i < _series.Count; i++)
             {
+                var s = _series[i];
                 int textWidth = (int)g.MeasureString(s.Label, Font).Width;
                 int itemWidth = Math.Min(S(170), Math.Max(S(82), textWidth + S(48)));
 
@@ -273,27 +426,28 @@ namespace LiteMonitor
                 Color lineColor = hidden ? Color.FromArgb(80, s.Color) : s.Color;
                 Color textColor = hidden ? Color.FromArgb(105, _dimTextColor) : (highlighted ? _textColor : _dimTextColor);
 
-                using var pen = new Pen(lineColor, hidden ? Math.Max(1f, SF(1)) : Math.Max(1f, SF(2)));
-                if (hidden) pen.DashStyle = DashStyle.Dot;
+                float lineW = hidden ? Math.Max(1f, SF(1)) : Math.Max(1f, SF(2));
+                var pen = hidden ? GetDashedLegendPen(lineColor, lineW) : UIUtils.GetPen(lineColor, lineW);
                 g.DrawLine(pen, x, y + S(9), x + S(18), y + S(9));
 
                 var textRect = new RectangleF(x + S(24), y - S(4), itemWidth - S(28), rowHeight);
-                using var brush = new SolidBrush(textColor);
-                using var format = new StringFormat
-                {
-                    Trimming = StringTrimming.EllipsisCharacter,
-                    FormatFlags = StringFormatFlags.NoWrap,
-                    LineAlignment = StringAlignment.Center
-                };
-                g.DrawString(s.Label, Font, brush, textRect, format);
+                g.DrawString(s.Label, Font, UIUtils.GetBrush(textColor), textRect, _legendFormat);
 
                 if (highlighted)
                 {
-                    using var border = new Pen(Color.FromArgb(120, s.Color), 1);
-                    g.DrawRectangle(border, new Rectangle(x - S(4), y - S(3), itemWidth, rowHeight - S(2)));
+                    var border = UIUtils.GetPen(Color.FromArgb(120, s.Color), 1);
+                    g.DrawRectangle(border, x - S(4), y - S(3), itemWidth, rowHeight - S(2));
                 }
 
-                _legendHits.Add(new LegendHit { Key = s.Key, Bounds = new Rectangle(x - S(6), y - S(5), itemWidth + S(4), rowHeight) });
+                if (i < _legendHits.Count)
+                {
+                    _legendHits[i].Key = s.Key;
+                    _legendHits[i].Bounds = new Rectangle(x - S(6), y - S(5), itemWidth + S(4), rowHeight);
+                }
+                else
+                {
+                    _legendHits.Add(new LegendHit { Key = s.Key, Bounds = new Rectangle(x - S(6), y - S(5), itemWidth + S(4), rowHeight) });
+                }
                 x += itemWidth + S(6);
             }
 
@@ -302,9 +456,9 @@ namespace LiteMonitor
 
         private void DrawGrid(Graphics g, Rectangle plot, float minValue, float maxValue, DateTime minTime, DateTime maxTime)
         {
-            using var gridPen = new Pen(_gridColor, 1);
-            using var axisPen = new Pen(_axisColor, 1);
-            using var textBrush = new SolidBrush(_dimTextColor);
+            var gridPen = UIUtils.GetPen(_gridColor, 1);
+            var axisPen = UIUtils.GetPen(_axisColor, 1);
+            var textBrush = UIUtils.GetBrush(_dimTextColor);
 
             g.DrawRectangle(axisPen, plot);
 
@@ -338,88 +492,153 @@ namespace LiteMonitor
             if (!Threshold.HasValue || Threshold.Value < minValue || Threshold.Value > maxValue) return;
 
             float y = ValueToY(Threshold.Value, plot, minValue, maxValue);
-            using var pen = new Pen(Color.FromArgb(210, 210, 75, 75), Math.Max(1f, SF(1))) { DashStyle = DashStyle.Dash };
-            g.DrawLine(pen, plot.Left, y, plot.Right, y);
+            float w = Math.Max(1f, SF(1));
+            if (_thresholdPen == null || Math.Abs(_thresholdPenWidth - w) > 0.01f)
+            {
+                _thresholdPen?.Dispose();
+                _thresholdPen = new Pen(Color.FromArgb(210, 210, 75, 75), w) { DashStyle = DashStyle.Dash };
+                _thresholdPenWidth = w;
+            }
+            g.DrawLine(_thresholdPen, plot.Left, y, plot.Right, y);
         }
 
         private void DrawLines(Graphics g, Rectangle plot, float minValue, float maxValue, DateTime minTime, DateTime maxTime)
         {
             bool hasHighlight = !string.IsNullOrEmpty(_highlightKey);
-            var orderedSeries = GetVisibleSeries()
-                .OrderBy(s => IsHighlighted(s) ? 1 : 0)
-                .ToList();
+            bool needRebuildPoints = !_linePointsValid ||
+                                     _lastPlotRect != plot ||
+                                     _lastMinTime != minTime ||
+                                     _lastMaxTime != maxTime ||
+                                     _lastMinVal != minValue ||
+                                     _lastMaxVal != maxValue;
 
-            foreach (var s in orderedSeries)
+            if (needRebuildPoints)
             {
-                if (s.Points.Count == 0) continue;
+                _lastPlotRect = plot;
+                _lastMinTime = minTime;
+                _lastMaxTime = maxTime;
+                _lastMinVal = minValue;
+                _lastMaxVal = maxValue;
+                _linePointsValid = true;
+            }
 
-                var points = s.Points
-                    .OrderBy(p => p.Time)
-                    .Select(p => new PointF(TimeToX(p.Time, plot, minTime, maxTime), ValueToY(p.Avg, plot, minValue, maxValue)))
-                    .ToArray();
+            // Two passes: non-highlighted first, then highlighted (zero OrderBy/ToList allocation)
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool drawHighlightedPass = (pass == 1);
+                if (drawHighlightedPass && !hasHighlight) break;
 
-                bool highlighted = IsHighlighted(s);
-                Color color = hasHighlight && !highlighted ? Color.FromArgb(95, s.Color) : s.Color;
-                float width = highlighted ? Math.Max(2f, SF(3)) : Math.Max(1f, SF(2));
-
-                if (points.Length == 1)
+                for (int i = 0; i < _visibleSeries.Count; i++)
                 {
-                    using var brush = new SolidBrush(color);
-                    float r = highlighted ? SF(4) : SF(3);
-                    g.FillEllipse(brush, points[0].X - r, points[0].Y - r, r * 2, r * 2);
-                }
-                else
-                {
-                    using var pen = new Pen(color, width);
-                    g.DrawLines(pen, points);
+                    var s = _visibleSeries[i];
+                    bool highlighted = IsHighlighted(s);
+                    if (highlighted != drawHighlightedPass) continue;
+
+                    var pts = s.Points;
+                    if (pts.Count == 0) continue;
+
+                    if (!_seriesPointArrays.TryGetValue(s, out var pointArr) || pointArr.Length != pts.Count)
+                    {
+                        pointArr = new PointF[pts.Count];
+                        _seriesPointArrays[s] = pointArr;
+                        needRebuildPoints = true;
+                    }
+
+                    if (needRebuildPoints)
+                    {
+                        for (int j = 0; j < pts.Count; j++)
+                        {
+                            var p = pts[j];
+                            pointArr[j] = new PointF(TimeToX(p.Time, plot, minTime, maxTime), ValueToY(p.Avg, plot, minValue, maxValue));
+                        }
+                    }
+
+                    Color color = hasHighlight && !highlighted ? Color.FromArgb(95, s.Color) : s.Color;
+                    float width = highlighted ? Math.Max(2f, SF(3)) : Math.Max(1f, SF(2));
+
+                    if (pointArr.Length == 1)
+                    {
+                        float r = highlighted ? SF(4) : SF(3);
+                        g.FillEllipse(UIUtils.GetBrush(color), pointArr[0].X - r, pointArr[0].Y - r, r * 2, r * 2);
+                    }
+                    else
+                    {
+                        g.DrawLines(UIUtils.GetPen(color, width), pointArr);
+                    }
                 }
             }
+        }
+
+        private static TrendChartPoint? FindPointByTime(List<TrendChartPoint> sortedPoints, DateTime time)
+        {
+            int lo = 0, hi = sortedPoints.Count - 1;
+            while (lo <= hi)
+            {
+                int mid = lo + ((hi - lo) >> 1);
+                DateTime t = sortedPoints[mid].Time;
+                if (t == time) return sortedPoints[mid];
+                if (t < time) lo = mid + 1;
+                else hi = mid - 1;
+            }
+            return null;
         }
 
         private void DrawHover(Graphics g, Rectangle plot, float minValue, float maxValue, DateTime minTime, DateTime maxTime)
         {
             if (!_hoverTime.HasValue) return;
 
-            float x = TimeToX(_hoverTime.Value, plot, minTime, maxTime);
-            using var linePen = new Pen(Color.FromArgb(130, 220, 220, 220), 1);
-            g.DrawLine(linePen, x, plot.Top, x, plot.Bottom);
+            DateTime hoverVal = _hoverTime.Value;
+            float x = TimeToX(hoverVal, plot, minTime, maxTime);
+            g.DrawLine(UIUtils.GetPen(Color.FromArgb(130, 220, 220, 220), 1), x, plot.Top, x, plot.Bottom);
 
-            var rows = new List<string> { _hoverTime.Value.ToString("MM-dd HH:mm") };
-            foreach (var s in GetVisibleSeries())
+            _hoverRows.Clear();
+            _hoverRows.Add(hoverVal.ToString("MM-dd HH:mm"));
+            for (int i = 0; i < _visibleSeries.Count; i++)
             {
-                var p = s.Points.FirstOrDefault(item => item.Time == _hoverTime.Value);
+                var s = _visibleSeries[i];
+                var p = FindPointByTime(s.Points, hoverVal);
                 if (p == null) continue;
-                rows.Add($"{s.Label}: {FormatValue(p.Avg, s.Unit)}");
+                _hoverRows.Add($"{s.Label}: {FormatValue(p.Avg, s.Unit)}");
             }
-            if (rows.Count <= 1) return;
+            if (_hoverRows.Count <= 1) return;
 
             int rowHeight = Font.Height + S(6);
-            float width = rows.Max(r => g.MeasureString(r, Font).Width) + S(18);
-            float height = rows.Count * rowHeight + S(10);
+            float maxRowWidth = 0f;
+            for (int i = 0; i < _hoverRows.Count; i++)
+            {
+                float rw = g.MeasureString(_hoverRows[i], Font).Width;
+                if (rw > maxRowWidth) maxRowWidth = rw;
+            }
+            float width = maxRowWidth + S(18);
+            float height = _hoverRows.Count * rowHeight + S(10);
             float left = Math.Min(Math.Max(plot.Left + S(8), x + S(12)), plot.Right - width - S(8));
             float top = plot.Top + S(8);
 
-            using var path = RoundedRect(new RectangleF(left, top, width, height), S(5));
-            using var bg = new SolidBrush(_tooltipBack);
-            using var border = new Pen(Color.FromArgb(95, 95, 95), 1);
-            g.FillPath(bg, path);
-            g.DrawPath(border, path);
+            _hoverPath ??= new GraphicsPath();
+            BuildRoundedRect(_hoverPath, new RectangleF(left, top, width, height), S(5));
+            g.FillPath(UIUtils.GetBrush(_tooltipBack), _hoverPath);
+            g.DrawPath(UIUtils.GetPen(Color.FromArgb(95, 95, 95), 1), _hoverPath);
 
-            using var brush = new SolidBrush(_textColor);
-            for (int i = 0; i < rows.Count; i++)
+            var textBrush = UIUtils.GetBrush(_textColor);
+            for (int i = 0; i < _hoverRows.Count; i++)
             {
-                g.DrawString(rows[i], Font, brush, left + S(9), top + S(6) + i * rowHeight);
+                g.DrawString(_hoverRows[i], Font, textBrush, left + S(9), top + S(6) + i * rowHeight);
             }
         }
 
         private (float Min, float Max) GetValueRange()
         {
-            var values = GetVisibleSeries().SelectMany(s => s.Points.SelectMany(p => new[] { p.Min, p.Avg, p.Max })).ToList();
-            if (Threshold.HasValue) values.Add(Threshold.Value);
-            if (values.Count == 0) return (0, 100);
+            if (!_hasSeriesPoints && !Threshold.HasValue) return (0, 100);
 
-            float min = values.Min();
-            float max = values.Max();
+            float min = _hasSeriesPoints ? _cachedRawMin : Threshold!.Value;
+            float max = _hasSeriesPoints ? _cachedRawMax : Threshold!.Value;
+            if (Threshold.HasValue)
+            {
+                float t = Threshold.Value;
+                if (t < min) min = t;
+                if (t > max) max = t;
+            }
+
             if (Math.Abs(max - min) < 0.01f)
             {
                 max += 1;
@@ -430,20 +649,6 @@ namespace LiteMonitor
             min = Math.Max(0, min - padding);
             max += padding;
             return (min, max);
-        }
-
-        private List<DateTime> GetAllTimes()
-        {
-            return GetVisibleSeries()
-                .SelectMany(s => s.Points.Select(p => p.Time))
-                .Distinct()
-                .OrderBy(t => t)
-                .ToList();
-        }
-
-        private List<TrendChartSeries> GetVisibleSeries()
-        {
-            return _series.Where(s => !_hiddenKeys.Contains(s.Key)).ToList();
         }
 
         private bool IsHighlighted(TrendChartSeries s)
@@ -492,16 +697,15 @@ namespace LiteMonitor
             return span.TotalDays >= 2 ? time.ToString("MM-dd HH:mm") : time.ToString("HH:mm");
         }
 
-        private static GraphicsPath RoundedRect(RectangleF rect, float radius)
+        private static void BuildRoundedRect(GraphicsPath path, RectangleF rect, float radius)
         {
+            path.Reset();
             float d = radius * 2;
-            var path = new GraphicsPath();
             path.AddArc(rect.X, rect.Y, d, d, 180, 90);
             path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
             path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
             path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
             path.CloseFigure();
-            return path;
         }
 
         private int S(int pixel)

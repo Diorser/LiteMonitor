@@ -35,14 +35,8 @@ namespace LiteMonitor
         {     
             var s = cfg.GetStyle();
 
-            // ★★★ 修复：先释放旧字体资源，防止 GDI 句柄泄漏 ★★★
-            if (_cachedFont != null)
-            {
-                try { _cachedFont.Dispose(); } catch { }
-                _cachedFont = null;
-            }
-
-            // 无论开关怎么变，这里拿到的永远是正确参数
+            // UIUtils.GetFont caches shared Font instances in UIUtils._fontCache (disposed on theme reload).
+            // Never dispose _cachedFont here, or shared references in UIUtils / HorizontalLayout become invalid.
             _cachedFont = UIUtils.GetFont(s.Font, s.Size, s.Bold);
 
             // 颜色依然允许自定义
@@ -69,10 +63,6 @@ namespace LiteMonitor
                 // 兜底：读磁盘配置（仅第一次）
                 ReloadStyle(Settings.Load());
             }
-            
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             // 使用传入的 light 参数，避免每次都查询系统主题瓠
             //bool light = IsSystemLight();

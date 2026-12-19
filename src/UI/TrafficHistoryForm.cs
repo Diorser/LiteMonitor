@@ -382,7 +382,7 @@ namespace LiteMonitor
                     {
                         Rectangle r = e.CellBounds;
                         r.Inflate(-10, -10);
-                        using (var brushBg = new SolidBrush(C_BarBg)) e.Graphics.FillRectangle(brushBg, r);
+                        e.Graphics.FillRectangle(UIUtils.GetBrush(C_BarBg), r);
 
                         double sqrtTotal = Math.Sqrt(total);
                         double sqrtMax = Math.Sqrt(max);
@@ -396,8 +396,8 @@ namespace LiteMonitor
                             float pctUp = total > 0 ? (float)up / total : 0;
                             int wUp = (int)(wTotal * pctUp);
                             int wDown = wTotal - wUp;
-                            if (wUp > 0) e.Graphics.FillRectangle(new SolidBrush(C_Up), new Rectangle(r.X, r.Y, wUp, r.Height));
-                            if (wDown > 0) e.Graphics.FillRectangle(new SolidBrush(C_Down), new Rectangle(r.X + wUp, r.Y, wDown, r.Height));
+                            if (wUp > 0) e.Graphics.FillRectangle(UIUtils.GetBrush(C_Up), r.X, r.Y, wUp, r.Height);
+                            if (wDown > 0) e.Graphics.FillRectangle(UIUtils.GetBrush(C_Down), r.X + wUp, r.Y, wDown, r.Height);
                         }
                     }
                 }

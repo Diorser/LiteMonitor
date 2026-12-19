@@ -23,7 +23,9 @@ namespace LiteMonitor
         private List<Column>? _cols;
         private ContextMenuStrip? _currentMenu;
         private DateTime _lastFindHandleTime = DateTime.MinValue;
-        private string _lastLayoutSignature = "";
+        private int _lastLayoutSigHash = 0;
+        private int _lastLayoutHeight = -1;
+        private bool _lastWasVertical = false;
         private readonly TaskbarTooltipHelper _tooltipHelper;
         
         // 公开属性
@@ -78,7 +80,9 @@ namespace LiteMonitor
         public void ReloadLayout()
         {
             _layout = new HorizontalLayout(ThemeManager.Current, 300, LayoutMode.Taskbar, _cfg);
-            _lastLayoutSignature = ""; // 重置签名，强制重算
+            _lastLayoutSigHash = 0; // 重置签名，强制重算
+            _lastLayoutHeight = -1;
+            _lastWasVertical = false;
             _winHelper.ApplyLayeredStyle(_bizHelper.TransparentKey, _cfg.TaskbarClickThrough);
             _bizHelper.CheckTheme(true);
 
@@ -199,7 +203,8 @@ namespace LiteMonitor
             {
                 // 垂直模式逻辑简单且无测量开销，直接重算即可
                 _bizHelper.BuildVerticalLayout(_cols);
-                _lastLayoutSignature = "vertical";
+                _lastWasVertical = true;
+                _lastLayoutHeight = -1;
             }
             else
             {
@@ -209,16 +214,19 @@ namespace LiteMonitor
                 bool isUninitialized = (_cols.Count > 0 && _cols[0].Bounds.IsEmpty);
 
                 // 2. 常规检查：如果内容长度/结构变了（签名变了），也要重算
-                string currentSig = _layout.GetLayoutSignature(_cols) + "_" + _bizHelper.Height;
-                bool isContentChanged = (currentSig != _lastLayoutSignature);
+                int currentHash = _layout.GetLayoutSignatureHash(_cols);
+                int currentHeight = _bizHelper.Height;
+                bool isContentChanged = _lastWasVertical || currentHash != _lastLayoutSigHash || currentHeight != _lastLayoutHeight;
 
                 if (isUninitialized || isContentChanged)
                 {
-                    _layout.Build(_cols, _bizHelper.Height);
+                    _layout.Build(_cols, currentHeight);
                     Width = _layout.PanelWidth;
-                    Height = _bizHelper.Height;
-                    
-                    _lastLayoutSignature = currentSig;
+                    Height = currentHeight;
+
+                    _lastLayoutSigHash = currentHash;
+                    _lastLayoutHeight = currentHeight;
+                    _lastWasVertical = false;
                 }
             }
             
