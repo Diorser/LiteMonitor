@@ -23,7 +23,7 @@ namespace LiteMonitor.src.WebServer
 
         public const string IndexHtml = @"
 <!DOCTYPE html>
-<html lang='zh-CN'>
+<html lang='{{LANG}}'>
 <head>
     <meta charset='UTF-8'>
     <meta name='viewport' content='width=device-width, initial-scale=1.0'>
@@ -46,7 +46,7 @@ namespace LiteMonitor.src.WebServer
         body { 
             margin: 0; padding: 20px; 
             background: var(--bg); color: var(--text-main); 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Segoe UI', Roboto, 'Microsoft YaHei UI', sans-serif;
         }
 
         /* --- Header --- */
@@ -189,8 +189,8 @@ namespace LiteMonitor.src.WebServer
             /* 字体大小自适应：最小 0.9rem，最大 1.2rem */
             font-size: clamp(0.9rem, 3.5vw, 1.2rem); 
             color: var(--text-main); font-weight: 600; 
-            /* ★★★ 修复：DASH 值包含中文，使用微软雅黑优化显示 ★★★ */
-            font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+            /* ★★★ 字体栈兼容多语言 ★★★ */
+            font-family: 'Segoe UI', Roboto, 'Microsoft YaHei UI', sans-serif;
             /* ★★★ 修复：防止数字/单词被强制截断，允许在必要时换行 ★★★ */
             white-space: pre-wrap; 
             word-break: break-word; /* 单词完整时不拆分 */
@@ -268,8 +268,8 @@ namespace LiteMonitor.src.WebServer
         <div class='brand'><span>⚡</span>Lite<span>Monitor</span></div>
         <div class='sys-info'>
             <div class='tag'><b>IP</b> <span id='sys-ip'>--</span></div>
-            <div class='tag'><b>RUNTIME</b> <span id='sys-uptime'>--</span></div>
-            <div id='btn-auth' class='tag' style='cursor:pointer;display:none' onclick='showAuth()' title='输入密码 / Enter Password'><b>AUTH</b> <span>🔒</span></div>
+            <div class='tag'><b id='runtime-lbl'>RUNTIME</b> <span id='sys-uptime'>--</span></div>
+            <div id='btn-auth' class='tag' style='cursor:pointer;display:none' onclick='showAuth()' title='Enter Password'><b>AUTH</b> <span>🔒</span></div>
              <div class='tag'>
                 <div id='status-dot' style='width:8px; height:8px; border-radius:50%; background:var(--text-sub); margin-right:6px;'></div>
                 <span id='status-text' style='font-weight:700; font-size:0.8rem;'>--</span>
@@ -281,13 +281,21 @@ namespace LiteMonitor.src.WebServer
 
     <div id='auth-modal' class='modal-overlay'>
         <div class='modal'>
-            <h3>访问密码 / Password</h3>
-            <input type='password' id='pwd-input' class='inp' placeholder='输入密码 / Enter Password...' />
-            <button class='btn' onclick='savePwd()'>连接 / Connect</button>
+            <h3 id='auth-title'>Password</h3>
+            <input type='password' id='pwd-input' class='inp' placeholder='Enter Password...' />
+            <button id='auth-btn' class='btn' onclick='savePwd()'>Connect</button>
         </div>
     </div>
 
     <script>
+        const I18N = {{WEB_I18N}};
+        document.getElementById('runtime-lbl').innerText = I18N.runtime || 'RUNTIME';
+        document.getElementById('btn-auth').title = I18N.authBtnTitle || 'Enter Password';
+        document.getElementById('auth-title').innerText = I18N.authTitle || 'Password';
+        document.getElementById('pwd-input').placeholder = I18N.authPlaceholder || 'Enter Password...';
+        document.getElementById('auth-btn').innerText = I18N.authConnect || 'Connect';
+        document.getElementById('status-text').innerText = I18N.connecting || '--';
+
         let pwd = localStorage.getItem('ws_pwd') || '';
         const AUTH_REQUIRED = {{AUTH_REQUIRED}};
         const board = document.getElementById('board');
@@ -327,7 +335,7 @@ namespace LiteMonitor.src.WebServer
                         void inp.offsetWidth; // trigger reflow
                         inp.classList.add('error');
                         inp.value = '';
-                        inp.placeholder = '密码错误 / Wrong Password';
+                        inp.placeholder = I18N.authWrong || 'Wrong Password';
                         return;
                     }
                 } catch(e) { 
@@ -352,7 +360,7 @@ namespace LiteMonitor.src.WebServer
 
             ws.onopen = () => {
                 statusDot.style.background = 'var(--c-0)';
-                statusText.innerText = 'LIVE';
+                statusText.innerText = I18N.live || 'LIVE';
                 if (reconnectTimer) { clearInterval(reconnectTimer); reconnectTimer = null; }
             };
 
@@ -369,7 +377,7 @@ namespace LiteMonitor.src.WebServer
 
             ws.onclose = () => {
                 statusDot.style.background = 'var(--c-2)';
-                statusText.innerText = 'OFFLINE';
+                statusText.innerText = I18N.offline || 'OFFLINE';
                 ws = null;
                 
                 const handleReconnect = () => {

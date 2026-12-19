@@ -1,0 +1,785 @@
+{
+  "Meta": {
+    "LanguageName": "Português (pt-BR)"
+  },
+  "Title": "⚡️LiteMonitor",
+  "Groups": {
+    "DASH": "ℹ️Painel",
+    "CPU": "💻CPU",
+    "GPU": "🎮GPU",
+    "HOST": "🖥️Sistema",
+    "DISK": "💽Disco",
+    "NET": "🌐Rede",
+    "DATA": "📈Tráfego",
+    "BAT": "🔋Bateria"
+  },
+  "Items": {
+    "DASH.HOST": "Host",
+    "DASH.Time": "Hora",
+    "DASH.IP": "IP Local",
+    "DASH.Uptime": "Ligado há",
+    "CPU.Load": "Uso da CPU",
+    "CPU.Temp": "Temp. CPU",
+    "CPU.Clock": "Clock CPU",
+    "CPU.Power": "Energia CPU",
+    "CPU.Voltage": "Tensão CPU",
+    "CPU.Fan": "Fan CPU",
+    "CPU.Pump": "Bomba CPU",
+    "GPU.Load": "Uso da GPU",
+    "GPU.Temp": "Temp. GPU",
+    "GPU.VRAM": "Uso VRAM",
+    "GPU.Clock": "Clock GPU",
+    "GPU.Power": "Energia GPU",
+    "GPU.Fan": "Fan GPU",
+    "MEM.Load": "Uso de RAM",
+    "FPS": "FPS",
+    "MOBO.Temp": "Placa-mãe",
+    "CASE.Fan": "Fan Gabinete",
+    "DISK.Temp": "Temp. Disco",
+    "DISK.Read": "Leitura",
+    "DISK.Write": "Escrita",
+    "NET.Up": "Upload",
+    "NET.Down": "Download",
+    "DATA.DayUp": "Upload Hoje",
+    "DATA.DayDown": "Download Hoje",
+    "BAT.Percent": "Bateria",
+    "BAT.Power": "Energia Bat.",
+    "BAT.Voltage": "Tensão Bat.",
+    "BAT.Current": "Corrente Bat."
+  },
+  "Short": {
+    "DASH.HOST": " ",
+    "DASH.Time": " ",
+    "DASH.IP": " ",
+    "DASH.Uptime": " ",
+    "CPU.Load": "CPU",
+    "CPU.Temp": "CPU",
+    "CPU.Clock": "CCLK",
+    "CPU.Power": "CPWR",
+    "CPU.Voltage": "CVOL",
+    "CPU.Fan": "CFAN",
+    "CPU.Pump": "Bomba",
+    "GPU.Load": "GPU",
+    "GPU.Temp": "GPU",
+    "GPU.VRAM": "VRAM",
+    "GPU.Clock": "GCLK",
+    "GPU.Power": "GPWR",
+    "GPU.Fan": "GFAN",
+    "MEM.Load": "RAM",
+    "FPS": "FPS",
+    "MOBO.Temp": "PMÃE",
+    "CASE.Fan": "Gab.",
+    "DISK.Temp": "Disco",
+    "DISK.Read": "L",
+    "DISK.Write": "E",
+    "NET.Up": "🔼",
+    "NET.Down": "🔽",
+    "DATA.DayUp": "⏫",
+    "DATA.DayDown": "⏬",
+    "BAT.Percent": "BAT",
+    "BAT.Power": "BPWR",
+    "BAT.Voltage": "BVOL",
+    "BAT.Current": "BCOR"
+  },
+  "Menu": {
+    "SettingsPanel": "Configurações",
+    "About": "Sobre o LiteMonitor",
+    "Exit": "Sair",
+    "OK": "OK",
+    "Cancel": "Cancelar",
+    "Apply": "Aplicar",
+    "Reset": "Redefinir Tudo",
+    "ResetConfirm": "Deseja restaurar todas as configurações padrão?\n(O aplicativo será reiniciado automaticamente)",
+    "Enable": "Ativar",
+    "HardwareInfo": "Detalhes de Hardware",
+    "SpeedTest": "Teste de Velocidade",
+    "Traffic": "Histórico de Tráfego",
+    "MonitorHistory": "Histórico de Monitoramento",
+    "ThemeEditor": "Editor de Temas",
+    "CleanMemory": "Limpar Memória",
+    "CleanMemorySuccess": "Memória limpa",
+    "More": "Mais",
+    "RestartExplorer": "Reiniciar Explorer",
+    "RefreshIcons": "Atualizar Cache de Ícones",
+    "CleanTemp": "Limpar Arquivos Temporários",
+    "PreventSleep": "Evitar Suspensão",
+    "TurnOffMonitor": "Desligar Monitor",
+    "ScheduledShutdown": "Desligamento Agendado",
+    "CancelShutdown": "Cancelar Desligamento",
+    "MinutesLater": "min",
+    "HoursLater": "h",
+    "CheckUpdate": "Verificar Atualizações",
+    "Feedback": "Relatar Problema",
+    "Changelog": "Notas da Versão",
+    "RestartApp": "Reiniciar Aplicativo",
+
+    "MainFormSettings": "Painel Principal",
+    "HideMainForm": "Ocultar Painel",
+    "TopMost": "Sempre no Topo",
+    "ClampToScreen": "Limitar à Tela",
+    "AutoHide": "Ocultar na Borda",
+    "ClickThrough": "Clique Transparente",
+    "DoubleClickAction": "Ação de Duplo Clique",
+    "ActionSwitchLayout": "Alternar Modo Painel/Barra",
+    "ActionToggleVisible": "Mostrar/Ocultar Painel",
+    "ActionTaskMgr": "Abrir Gerenciador de Tarefas",
+    "ActionSettings": "Abrir Configurações",
+    "ActionTrafficHistory": "Abrir Histórico de Tráfego",
+    "WebServer": "Painel Web",
+    "WebServerPort": "Porta Web",
+    "WebServerPassword": "Senha de Acesso",
+    "WebServerPasswordTip": "Deixe vazio para sem senha",
+    "OpenWeb": "Abrir Painel Web",
+    "WebServerTip": "⚠️Painel Web ativado. Acesse pelo celular na rede local via 'IP:Porta' ou remotamente via 'IPv6:Porta'.",
+
+    "Appearance": "Aparência",
+    "Theme": "Tema",
+    "DisplayMode": "Modo de Exibição",
+    "Vertical": "Painel",
+    "Horizontal": "Barra",
+    "Width": "Largura",
+    "Scale": "Escala da UI",
+    "Opacity": "Opacidade",
+    "Percent": "Porcentagem",
+    "UsedSize": "Tamanho Usado",
+
+    "TaskbarSettings": "Barra de Tarefas",
+    "TaskbarShow": "Exibir na Barra de Tarefas",
+    "TaskbarSingleLine": "Linha Única",
+    "TaskbarHoverShowAll": "Detalhes ao Passar o Mouse",
+    "TaskbarStyle": "Estilo",
+    "TaskbarMonitor": "Monitor",
+    "TaskbarStyleBold": "Grande",
+    "TaskbarStyleRegular": "Compacto",
+    "TaskbarAlign": "Posição",
+    "TaskbarAlignRight": "Lado Direito",
+    "TaskbarAlignLeft": "Lado Esquerdo",
+    "TaskbarOffset": "Deslocamento Horizontal",
+    "TaskbarAlignTip": "⚠️No Win11, o alinhamento à esquerda só funciona quando a barra está centralizada. Use valores +/- como: 10px -20px",
+    "TaskbarCustomLayout": "Fonte e Espaçamento Personalizados",
+    "TaskbarCustomLayoutTip": "⚠️Nota: disponível somente quando ativado. Espaçamentos aceitam valores +/- como: 6px -6px",
+    "TaskbarFont": "Fonte",
+    "TaskbarFontSize": "Tamanho da Fonte",
+    "TaskbarFontBold": "Negrito",
+    "TaskbarItemSpacing": "Espaço entre Itens",
+    "TaskbarInnerSpacing": "Espaço Interno",
+    "TaskbarVerticalPadding": "Margem Vertical",
+    "TaskbarCustomColors": "Cores Personalizadas",
+    "TaskbarCustomTip": "⚠️Nota: capture uma cor de fundo próxima à da barra de tarefas do Windows para evitar serrilhado no texto.",
+    "LabelColor": "Rótulo",
+    "ValueSafeColor": "Valor Normal",
+    "ValueWarnColor": "Valor Alerta",
+    "ValueCritColor": "Valor Crítico",
+    "BackgroundColor": "Cor de Fundo",
+    "ScreenColorPicker": "Conta-gotas",
+    "ScreenColorPickerTip": "Definir a cor de fundo como:",
+
+    "MonitorItemDisplay": "Itens de Monitoramento",
+    "MonitorItem": "Item",
+    "name": "Nome",
+    "short": "Abreviação",
+    "unit": "Unidade",
+    "showHide": "Exibir / Ocultar",
+    "sort": "Ordem",
+    "Taskbar": "Barra de Tarefas",
+    "MainForm": "Painel Principal",
+    "OnlyShowEnabled": "Apenas Ativos",
+    "HorizontalFollowsTaskbar": "Modo Barra segue ordem da Barra de Tarefas",
+    "MonitorItemTip": "Dica: digite um espaço em Nome/Abreviação/Unidade para ocultá-los. Deixar vazio restaura o padrão. Unidades aceitam {u}+texto.",
+
+    "Thresholds": "Limites de Alerta",
+    "AlertTemp": "Alerta de Temperatura Alta",
+    "AlertThreshold": "Limite de Temperatura",
+    "ThresholdsTips": "⚠️As barras e os valores mudam de cor conforme os limites configurados.",
+    "GeneralHardware": "Hardware Geral",
+    "HardwareLoad": "Carga de Hardware",
+    "HardwareTemp": "Temperatura",
+    "NetworkDiskSpeed": "Velocidade de Rede e Disco",
+    "DiskIOSpeed": "Leitura/Escrita de Disco",
+    "UploadSpeed": "Velocidade de Upload",
+    "DownloadSpeed": "Velocidade de Download",
+    "DailyTraffic": "Limite de Tráfego Diário",
+
+    "SystemHardwar": "Sistema e Hardware",
+    "SystemSettings": "Configurações do Sistema",
+    "Language": "Idioma",
+    "AutoStart": "Iniciar com o Windows",
+    "AutoCheckUpdate": "Verificar Atualizações ao Iniciar",
+    "HideTrayIcon": "Ocultar Ícone da Bandeja",
+    "Calibration": "Calibração de Hardware",
+    "MaxLimits": "Valor Máximo",
+    "CalibrationTip": "⚠️Informe os valores máximos reais do seu hardware para barras mais precisas. Se vazio, será aprendido automaticamente sob carga alta.",
+    "HardwareSettings": "Fontes de Hardware e Sensores",
+    "DiskSource": "Disco Preferido",
+    "NetworkSource": "Placa de Rede Preferida",
+    "GpuSource": "GPU Preferida",
+    "Auto": "Automático",
+    "UseWinPerCounters": "Priorizar Contadores do Windows",
+    "UseWinPerCountersTip": "⚠️Desative se as leituras parecerem imprecisas. CPU, GPU, RAM e Disco passarão a ler direto dos sensores.",
+    "Refresh": "Intervalo de Atualização",
+    "IgnoreSMBTraffic": "Ignorar Tráfego SMB Local",
+    "MemoryDisplayMode": "Exibição de RAM / VRAM",
+
+    "Plugins": "Plugins",
+    "PluginDevGuide": "📖Guia de Plugins",
+    "PluginHint": "⚠️Dica: para alterar o nome, unidade ou ordem de exibição de um plugin ativado, vá para [Itens de Monitoramento].",
+    "PluginNoInstances": "Nenhuma instância de plugin",
+    "PluginCreateCopy": "Criar Cópia",
+    "PluginDeleteCopy": "Excluir Cópia",
+    "PluginRemoveTarget": "Remover",
+    "PluginTargetTitle": "# Alvo",
+    "PluginAddTarget": "+ Adicionar Alvo",
+    "PluginDeleteConfirm": "Deseja realmente excluir esta cópia do plugin?"
+  },
+  "UI": {
+    "FatalErrorTitle": "Erro Fatal no LiteMonitor",
+    "FatalErrorBody": "O programa encontrou um erro fatal!\nLog salvo em: {0}\n\nMotivo: {1}",
+    "ErrorTitle": "Erro",
+    "AutoStartNetworkPath": "O Agendador de Tarefas do Windows não suporta execução em caminho de rede.\nMova o LiteMonitor para um disco local.",
+    "AutoStartFailed": "Falha ao configurar inicialização automática: {0}",
+    "SecurityWarningTitle": "Aviso de Segurança",
+    "DeadlockPrevented": "Para evitar que todos os acessos interativos fiquem bloqueados (painel oculto ou clique transparente + bandeja oculta), o ícone da bandeja foi reexibido automaticamente.",
+    "AllHiddenWarning": "Para evitar que o aplicativo fique inacessível, não é possível ocultar [Painel Principal], [Ícone da Bandeja] e [Barra de Tarefas] ao mesmo tempo.",
+    "OpenSettingsFailed": "Falha ao abrir configurações: {0}",
+    "FirewallLinkText": "Sem conexão na rede local?",
+    "FirewallGuideTitle": "Guia de Correção de Rede Local",
+    "FirewallGuideBody": "Se você clicou em 'Cancelar' ou fechou a solicitação do Firewall do Windows na primeira execução, o celular não conseguirá acessar o painel web.\n\nAs configurações de firewall foram abertas para você. Siga os passos abaixo:\n------------------------------\n1. [Importante] Clique em 'Permitir um aplicativo ou recurso através do Firewall do Windows Defender' no canto superior esquerdo.\n2. Clique em 'Alterar configurações' (se estiver desabilitado).\n3. Localize 'LiteMonitor' na lista.\n4. Marque todas as três caixas:\n   ✅ Nome à esquerda [LiteMonitor]\n   ✅ Coluna [Privada]\n   ✅ Coluna [Pública]\n5. Clique em [OK] na parte inferior para salvar.",
+    "DisplayPrefix": "Monitor ",
+    "MainDisplayBadge": " [Principal]",
+    "NewVersionFound": "🔄Nova versão (v{0})",
+    "CalibrationPrompt": "Primeira ativação de {0}.\n\nRecomendamos configurar o valor máximo real para que a barra de progresso fique mais precisa.\n\nDeseja ir para as configurações agora?\n\nClicando em \"Não\", este aviso não aparecerá novamente e o app aprenderá o máximo automaticamente sob carga alta (ex.: jogos).",
+    "WebServerStartFailed": "Falha ao iniciar servidor Web: {0}",
+    "UpdatedToLatest": "🎉 Aplicativo atualizado com sucesso para a versão mais recente!",
+    "CleanupTitle": "Limpeza do Sistema",
+    "CleanupComplete": "Limpeza concluída!\n{0} arquivos/pastas removidos\nEspaço liberado: {1}",
+    "OpenUrlFailed": "Não foi possível abrir o link: {0}",
+    "RefreshIconsFailed": "Falha ao atualizar ícones: {0}",
+    "CleanTempFailed": "Falha ao limpar arquivos temporários: {0}",
+    "OpenTaskMgrFailed": "Falha ao abrir o Gerenciador de Tarefas: {0}",
+    "RestartExplorerFailed": "Falha ao reiniciar o Explorer: {0}",
+    "ShutdownFailed": "Falha ao agendar desligamento: {0}",
+    "AboutDescription": "Monitor de hardware leve e de código aberto para desktop.\n© 2025 Diorser / Projeto LiteMonitor",
+    "Website": "Site Oficial",
+    "VersionPrefix": "Versão",
+    "UpdateCheckTitle": "Verificar Atualizações",
+    "UpdateCheckFailedTitle": "Falha na Verificação",
+    "UpdateServerUnreachable": "Não foi possível conectar ao servidor de atualizações. Tente novamente mais tarde.",
+    "UpdateAlreadyLatest": "Você já está na versão mais recente: v{0}\nData de lançamento: {1}",
+    "UpdateCheckFailedMsg": "Falha ao verificar atualizações. Verifique sua conexão com a internet.",
+    "NewVersionTitle": "Nova versão disponível!",
+    "UpdateDescriptionTemplate": "Novidades:\n{0}\nData de lançamento:\n{1}\n\nSite: https://litemonitor.cn\nGitHub: https://github.com/Diorser/LiteMonitor",
+    "Ready": "Pronto",
+    "Cancel": "Cancelar",
+    "Close": "Fechar",
+    "UpdateNow": "Atualizar",
+    "InstallNow": "Instalar",
+    "Retry": "Tentar Novamente",
+    "ConnectingServer": "Conectando ao servidor...",
+    "SwitchingMirror": "Trocando de espelho...",
+    "DownloadCanceled": "Download cancelado",
+    "DownloadFailed": "Falha no download:\n{0}",
+    "ConfirmTitle": "Confirmação",
+    "CancelDownloadConfirm": "O download está em andamento. Deseja realmente cancelar?",
+    "FileMissingTitle": "Arquivo Ausente",
+    "UpdaterNotFound": "Atualizador não encontrado. Reinstale o aplicativo.\nCaminho pesquisado: {0}",
+    "OpenLinkFailed": "Não foi possível abrir o link: {0}\nErro: {1}",
+    "StartUpdaterFailed": "Falha ao iniciar o atualizador:\n{0}",
+    "NewVersionBanner": "Nova versão disponível!",
+    "RestartRequiredTitle": "Reinicialização Necessária",
+    "RestartAppTitle": "Reinício do LiteMonitor Necessário",
+    "PawnIOLegacyRuntimeMsg": "Uma versão antiga do driver PawnIO foi detectada. O driver não será removido enquanto o monitoramento estiver em execução.\nReinicie o LiteMonitor para concluir a atualização do driver na inicialização.",
+    "FpsMissingTitle": "Componente de FPS Ausente",
+    "FpsMissingDesc": "Você ativou o monitoramento de FPS, mas o componente auxiliar não foi encontrado.\nÉ necessário baixar esse componente para exibir a taxa de quadros.\nClique em 'Instalar' para baixar e instalar automaticamente.",
+    "FpsMissingVerLabel": "Instalar Componente FPS",
+    "VerificationFailedTitle": "Falha na Verificação",
+    "DownloadVerifyFailed": "O arquivo baixado falhou na verificação de integridade ou tamanho.",
+    "ExtractionFailedTitle": "Falha na Extração",
+    "DriverExtractFailed": "Falha ao extrair o pacote do driver: {0}",
+    "PawnIOVerifyFailed": "O instalador do PawnIO falhou na verificação de integridade.",
+    "PawnIOLegacyReboot": "A desinstalação do driver PawnIO antigo foi iniciada, mas o Windows precisa ser reiniciado antes de instalar a nova versão.",
+    "PawnIOUninstallFailed": "Falha ao desinstalar o driver PawnIO antigo. A nova versão não será instalada agora.\nReinicie o computador e abra o LiteMonitor novamente.",
+    "DriverUpdateFailedTitle": "Falha ao Atualizar Driver",
+    "PawnIOUpdateReboot": "A atualização do driver PawnIO foi concluída, mas requer reinicialização do Windows para entrar em vigor.",
+    "PawnIOPendingReboot": "O driver PawnIO ainda aguarda uma reinicialização pendente de uma atualização anterior antes de continuar.",
+    "PawnIOOldRetained": "O driver PawnIO antigo ainda está retido pelo Windows e não pode ser substituído no momento.",
+    "PawnIOInUseRestart": "Um driver PawnIO antigo ainda está em uso e não pode ser atualizado enquanto o LiteMonitor está rodando.\nReinicie o LiteMonitor para atualizar antes da leitura dos sensores.",
+    "DriverUpdateIncompleteTitle": "Atualização de Driver Incompleta",
+    "PawnIOReinstallAfterReboot": "O driver PawnIO antigo foi removido, mas a instalação da nova versão falhou.\nReinicie o computador e abra o LiteMonitor novamente.",
+    "PawnIOManualPrompt": "A instalação automática do driver PawnIO falhou.\nDeseja abrir a instalação manual agora?",
+    "HelpTitle": "Ajuda",
+    "PawnIOInstallReboot": "A instalação do driver PawnIO foi concluída, mas o Windows precisa ser reiniciado para ativá-lo.",
+    "InstallSuccessTitle": "Instalação Concluída",
+    "PawnIOInstalledRestartApp": "Driver PawnIO instalado. Reinicie o LiteMonitor.",
+    "NotCompletedTitle": "Não Concluído",
+    "DriverNotDetected": "Driver não detectado. Reinicie e tente novamente.",
+    "SuccessTitle": "Sucesso",
+    "PawnIOInstalledSuccess": "Driver PawnIO instalado com sucesso!\nO monitoramento de temperatura e sensores da CPU será retomado automaticamente.",
+    "PawnIOOutdatedTitle": "Atualização do Driver PawnIO Disponível",
+    "PawnIOMissingTitle": "Driver PawnIO Ausente",
+    "PawnIOOutdatedDesc": "A versão atual do driver PawnIO é {0}; recomenda-se atualizar para {1}.\nDrivers antigos podem causar leituras incorretas de temperatura, clock ou energia da CPU.\nClique em 'Instalar' para atualizar automaticamente.",
+    "PawnIOMissingDesc": "O driver PawnIO é necessário para ler temperatura, frequência e consumo da CPU.\nClique em 'Instalar' para baixar e instalar automaticamente.",
+    "PawnIOUpdateVerLabel": "Atualizar Driver PawnIO para {0}",
+    "PawnIOInstallVerLabel": "Instalar Driver PawnIO",
+    "Unknown": "Desconhecido",
+    "RestartWindowsMsg": "Reinicie o Windows antes de abrir o LiteMonitor novamente."
+  },
+  "Traffic": {
+    "Title": "Central de Estatísticas de Tráfego",
+    "CurrentSession": "Sessão Atual",
+    "TodayTotal": "Total de Hoje",
+    "UploadLabel": "↑ Upload",
+    "DownloadLabel": "↓ Download",
+    "ViewLabel": "Visão:",
+    "Day": "Diário",
+    "Week": "Semanal",
+    "Month": "Mensal",
+    "Quarter": "Trimestral",
+    "Year": "Anual",
+    "ColPeriod": "Período",
+    "ColUp": "Upload",
+    "ColDown": "Download",
+    "ColTotal": "Total",
+    "ColRatio": "Proporção",
+    "Loading": "Carregando...",
+    "NoData": "Sem dados históricos",
+    "ModeDay": "Diário",
+    "ModeWeek": "Semanal",
+    "ModeMonth": "Mensal",
+    "ModeQuarter": "Trimestral",
+    "ModeYear": "Anual",
+    "SummaryTemplate": "Total ({0}):  ↑ {1}    ↓ {2}    (Σ {3})"
+  },
+  "SpeedTest": {
+    "Title": "🌐 Teste de Velocidade",
+    "Waiting": "Aguardando...",
+    "InternetLabel": "Internet",
+    "Exit": "Sair",
+    "Retry": "Repetir",
+    "Started": "🚀 Teste iniciado...",
+    "MeasuringLocal": "Medindo tráfego da rede...",
+    "Connecting": "Conectando ao servidor...",
+    "DownloadStarting": "▶ Iniciando teste de download...",
+    "DownloadComplete": "✅ Teste de download concluído",
+    "UploadStarting": "▶ Iniciando teste de upload...",
+    "UploadComplete": "✅ Teste de upload concluído",
+    "Complete": "🎯 Teste de velocidade concluído",
+    "Downloading": "Baixando... ({0}s)",
+    "Uploading": "Enviando... ({0}s)",
+    "ConnectingShort": "Conectando..."
+  },
+  "HardwareInfo": {
+    "Title": "LiteMonitor - Detalhes de Hardware",
+    "SearchPlaceholder": "Buscar nome do sensor...",
+    "CopyName": "Copiar Nome",
+    "CopyId": "Copiar ID do Sensor",
+    "CopyValue": "Copiar Valor",
+    "ExpandAll": "Expandir Tudo",
+    "CollapseAll": "Recolher Tudo",
+    "ColSensor": "Hardware > Sensor",
+    "ColMax": "Máximo",
+    "ColValue": "Valor",
+    "Initializing": "Inicializando...",
+    "HwCpu": "💻 [CPU]",
+    "HwGpu": "🎮 [GPU]",
+    "HwMemory": "💾 [Memória]",
+    "HwMotherboard": "⌨ [Placa-mãe]",
+    "HwStorage": "💽 [Armazenamento]",
+    "HwNetwork": "🌐 [Rede]",
+    "HwSuperIO": "📟 [SuperIO]",
+    "HwCooler": "❄️ [Cooler]",
+    "SensorTemp": "🌡️ [Temperatura]",
+    "SensorLoad": "⌛ [Carga]",
+    "SensorFan": "🌀 [Ventoinha]",
+    "SensorPower": "⚡ [Energia]",
+    "SensorClock": "⏱️ [Frequência]",
+    "SensorControl": "🎛️ [Controle]",
+    "SensorVoltage": "🔋 [Tensão]",
+    "SensorData": "📈 [Dados]",
+    "SensorSmallData": "📶 [Dados Pequenos]",
+    "SensorThroughput": "🚀 [Taxa de Transferência]",
+    "SensorLevel": "📉 [Nível / Saúde]",
+    "SensorFactor": "🔢 [Fator]",
+    "SensorTiming": "⏱️ [Temporização]"
+  },
+  "Trend": {
+    "Title": "Histórico de Monitoramento",
+    "NoHistory": "Sem dados históricos",
+    "Group": "Grupo",
+    "Temp": "Temp.",
+    "Load": "Carga",
+    "Power": "Energia",
+    "Clock": "Clock",
+    "Range": "Período",
+    "Range1h": "1h",
+    "Range24h": "24h",
+    "Range7d": "7d",
+    "ExportCsv": "Exportar CSV",
+    "ColMetric": "Métrica",
+    "ColLatest": "Atual",
+    "ColAvg": "Média",
+    "ColMax": "Máx.",
+    "ColMin": "Mín.",
+    "ColSamples": "Amostras",
+    "NoEnabledMetrics": "Nenhum item ativo nesta categoria",
+    "ExportTitle": "Exportar Tendências de Hardware",
+    "TitleTemp": "Tendência de Temperatura",
+    "TitleLoad": "Tendência de Carga",
+    "TitlePower": "Tendência de Energia",
+    "TitleClock": "Tendência de Frequência",
+    "TitleFps": "Tendência de FPS",
+    "TitleDefault": "Tendência de Hardware"
+  },
+  "ThemeEd": {
+    "TabColors": " Cores ",
+    "TabFont": " Fonte ",
+    "TabLayout": " Layout ",
+    "Delete": "Excluir Tema",
+    "Copy": "Copiar Tema",
+    "Rename": "Renomear Tema",
+    "New": "Novo Tema",
+    "LoadError": "Não foi possível carregar o tema:\n{0}",
+    "CornerNote": "Nota: o arredondamento da janela não tem pré-visualização e só se aplica no Windows 10.",
+    "CornerRadius": "Raio da Janela (px)",
+    "RowHeight": "Altura da Linha (px)",
+    "Padding": "Margem Interna (px)",
+    "GroupRadius": "Raio do Grupo (px)",
+    "GroupPadding": "Margem do Grupo (px)",
+    "GroupSpacing": "Espaço entre Grupos (px)",
+    "GroupBottom": "Espaço Inferior do Grupo (px)",
+    "ItemGap": "Espaço entre Itens (px)",
+    "GroupTitleOffset": "Desloc. Título do Grupo (px)",
+    "FontFamily": "Fonte Principal",
+    "ValueFont": "Fonte dos Valores",
+    "TitleSize": "Tamanho do Título (pt)",
+    "GroupSize": "Tamanho do Grupo (pt)",
+    "ItemSize": "Tamanho do Item (pt)",
+    "ValueSize": "Tamanho do Valor (pt)",
+    "Bold": "Negrito",
+    "Background": "Fundo",
+    "GroupBackground": "Fundo do Grupo",
+    "TextTitle": "Texto do Título",
+    "TextGroup": "Texto do Grupo",
+    "TextPrimary": "Texto Padrão",
+    "ValueSafe": "Valor Normal",
+    "ValueWarn": "Valor Alerta",
+    "ValueCrit": "Valor Crítico",
+    "BarBackground": "Fundo da Barra",
+    "BarLow": "Barra Baixa",
+    "BarMid": "Barra Média",
+    "BarHigh": "Barra Alta",
+    "Save": "Salvar Tema",
+    "SavedPrompt": "Tema salvo: {0}\n\nDeseja aplicar este tema agora?",
+    "SaveSuccessTitle": "Salvo com Sucesso",
+    "SaveFailed": "Falha ao salvar:\n{0}",
+    "ErrorTitle": "Erro",
+    "NewPrompt": "Nome do Novo Tema:",
+    "RenamePrompt": "Novo Nome do Tema:",
+    "CopyPrompt": "Nome da Cópia do Tema:",
+    "DeleteConfirm": "Excluir o tema {0}?",
+    "ConfirmTitle": "Confirmar",
+    "OK": "OK",
+    "Cancel": "Cancelar",
+    "RenderError": "Erro de Renderização:\n{0}",
+    "ErrNotFound": "Tema não encontrado: {0}",
+    "ErrParse": "Falha ao ler JSON do tema: {0}",
+    "ErrAlreadyExists": "O tema já existe: {0}",
+    "ErrSrcMissing": "Tema de origem não encontrado: {0}",
+    "ErrDstExists": "O tema de destino já existe: {0}"
+  },
+  "Web": {
+    "Runtime": "TEMPO ATIVO",
+    "AuthTitle": "Senha de Acesso",
+    "AuthPlaceholder": "Digite a senha...",
+    "AuthConnect": "Conectar",
+    "AuthWrong": "Senha incorreta",
+    "AuthBtnTitle": "Inserir senha",
+    "Live": "AO VIVO",
+    "Offline": "OFFLINE",
+    "Connecting": "CONECTANDO"
+  },
+  "Plugins": {
+    "Bilibili": {
+      "Name": "Seguidores Bilibili",
+      "Desc": "Monitora seguidores de um criador na Bilibili e obtém o nome automaticamente (API chinesa Bilibili).",
+      "Inputs": {
+        "vmid": {
+          "Label": "UID do Criador",
+          "Placeholder": "UID numérico"
+        }
+      },
+      "Outputs": {
+        "fans": {
+          "Label": "{{up_name}}",
+          "ShortLabel": "Bili",
+          "Unit": ""
+        }
+      }
+    },
+    "Crypto": {
+      "Name": "Cotações Cripto",
+      "Desc": "Monitora preços de criptomoedas em tempo real (APIs globais Bybit/Gate/Binance/OKX). Aceita código como 'BTC' ou par 'BTCUSDT'.",
+      "Inputs": {
+        "symbol": {
+          "Label": "Símbolo",
+          "Placeholder": "ETH, SOL, DOGE"
+        },
+        "display_mode": {
+          "Label": "Exibição",
+          "Options": {
+            "percent_price": "Variação + Preço (2.5% 95000)",
+            "price_percent": "Preço + Variação (95000 2.5%)",
+            "price": "Somente Preço (95000)",
+            "percent": "Somente Variação (2.5%)",
+            "detail": "Detalhes (H:96000 L:94000)"
+          }
+        }
+      },
+      "Outputs": {
+        "ticker": {
+          "Label": "{{symbol ?? name}}",
+          "ShortLabel": "{{symbol ?? name}}",
+          "Unit": ""
+        }
+      }
+    },
+    "Exchange": {
+      "Name": "Taxa de Câmbio",
+      "Desc": "Monitora taxas de câmbio em tempo real (API global Frankfurter). Informe pares como USD, BRL, EUR, GBP.",
+      "Inputs": {
+        "from": {
+          "Label": "Moeda de Origem",
+          "Placeholder": "USD, EUR, GBP, JPY"
+        },
+        "to": {
+          "Label": "Moeda de Destino",
+          "Placeholder": "BRL, USD, EUR"
+        }
+      },
+      "Outputs": {
+        "rate": {
+          "Label": "{{from}}/{{to}}",
+          "ShortLabel": "{{from}}/{{to}}",
+          "Unit": ""
+        }
+      }
+    },
+    "GitHub": {
+      "Name": "Monitor de Repo GitHub",
+      "Desc": "Monitora Stars, Forks e Issues abertas de repositórios no GitHub (API global GitHub).",
+      "Inputs": {
+        "repo_path": {
+          "Label": "Repositório",
+          "Placeholder": "dono/repositorio"
+        },
+        "display_mode": {
+          "Label": "Exibição",
+          "Options": {
+            "star_only": "Apenas Stars (🌟 1.2k)",
+            "star_fork": "Stars + Forks (🌟 1.2k 🔀 300)",
+            "star_issue": "Stars + Issues (🌟 1.2k ⭕ 5)",
+            "detail": "Detalhado (🌟1.2k 🔀300 ⭕5)"
+          }
+        }
+      },
+      "Outputs": {
+        "stats": {
+          "Label": "{{repo_name ?? repo_short ?? repo_path}}",
+          "ShortLabel": "Git",
+          "Unit": ""
+        }
+      }
+    },
+    "Hitokoto": {
+      "Name": "Hitokoto (Frases)",
+      "Desc": "Exibe uma frase ou citação aleatória em chinês a cada minuto (API chinesa v1.hitokoto.cn).",
+      "Inputs": {
+        "category": {
+          "Label": "Categoria",
+          "Options": {
+            "a": "Anime",
+            "b": "Quadrinhos",
+            "c": "Jogos",
+            "d": "Literatura",
+            "e": "Original",
+            "f": "Internet",
+            "k": "Filosofia",
+            "i": "Poesia"
+          }
+        }
+      },
+      "Outputs": {
+        "quote": {
+          "Label": "Hitokoto",
+          "ShortLabel": "📖",
+          "Unit": ""
+        }
+      }
+    },
+    "Holiday": {
+      "Name": "Contagem para Feriado",
+      "Desc": "Exibe os dias até o próximo feriado chinês (API chinesa timor.tech); quando indisponível, calcula localmente a contagem regressiva para o Ano Novo.",
+      "Outputs": {
+        "next": {
+          "Label": "Até {{name}}",
+          "ShortLabel": "🏖️",
+          "Unit": " d"
+        }
+      }
+    },
+    "ProxyLatency": {
+      "Name": "Latência de Proxy / Rede",
+      "Desc": "Mede a latência até um servidor de teste (via proxy local como 127.0.0.1:7890 ou conexão direta se vazio).",
+      "Inputs": {
+        "proxy_server": {
+          "Label": "Servidor Proxy",
+          "Placeholder": "Vazio = conexão direta"
+        },
+        "target_url": {
+          "Label": "URL de Teste",
+          "Placeholder": "URL HTTP(S) de destino"
+        }
+      },
+      "Outputs": {
+        "ms": {
+          "Label": "{{proxy_server ? 'Latência Proxy' : 'Latência Local'}}",
+          "ShortLabel": "🌐",
+          "Unit": " ms"
+        }
+      }
+    },
+    "PublicIP": {
+      "Name": "IP Público",
+      "Desc": "Obtém o endereço IPv4 público atual da conexão (utiliza serviço chinês pconline).",
+      "Outputs": {
+        "addr": {
+          "Label": "IP Público",
+          "ShortLabel": " ",
+          "Unit": ""
+        }
+      }
+    },
+    "Stock": {
+      "Name": "Monitor de Ações",
+      "Desc": "Cotações de ações A-shares/HK/EUA (APIs chinesas Tencent/QQ Finance). Suporta códigos ou nomes como sh000001, BABA, AAPL.",
+      "Inputs": {
+        "query": {
+          "Label": "Código / Nome",
+          "Placeholder": "BABA, AAPL, sh600519"
+        },
+        "display_mode": {
+          "Label": "Exibição",
+          "Options": {
+            "percent_price": "Variação + Preço",
+            "price_percent": "Preço + Variação",
+            "price": "Somente Preço",
+            "percent": "Somente Variação"
+          }
+        }
+      },
+      "Outputs": {
+        "main": {
+          "Label": "{{name ?? code ?? query}}",
+          "ShortLabel": "{{name ?? code ?? query}}",
+          "Unit": ""
+        }
+      }
+    },
+    "UniversalAPI": {
+      "Name": "API JSON Universal",
+      "Desc": "Monitora qualquer API JSON personalizada. Suporta caminhos com ponto (data.val) ou índice (data[0].val).",
+      "Inputs": {
+        "target_url": {
+          "Label": "Endereço da API",
+          "Placeholder": "https://api.com/data"
+        },
+        "json_path": {
+          "Label": "Caminho JSON",
+          "Placeholder": "data.val ou [0].val"
+        },
+        "custom_label": {
+          "Label": "Rótulo",
+          "Placeholder": "Ex.: Bitcoin"
+        },
+        "custom_color": {
+          "Label": "Cor",
+          "Options": {
+            "0": "Verde",
+            "1": "Amarelo",
+            "2": "Vermelho"
+          }
+        }
+      },
+      "Outputs": {
+        "val": {
+          "Label": "{{custom_label ?? 'API Personalizada'}}",
+          "ShortLabel": "{{custom_label ?? 'API'}}",
+          "Unit": ""
+        }
+      }
+    },
+    "Weather": {
+      "Name": "Clima em Tempo Real",
+      "Desc": "Previsão do tempo para cidades chinesas com geolocalização automática por IP (serviços chineses pconline/itboy).",
+      "Inputs": {
+        "city": {
+          "Label": "Cidade",
+          "Placeholder": "Vazio = detecção automática"
+        },
+        "style": {
+          "Label": "Exibição",
+          "Options": {
+            "standard": "Padrão (☀️ Ensolarado 25℃)",
+            "temp_only": "Somente Temp. (25℃)",
+            "emoji_temp": "Emoji + Temp. (☀️ 25℃)",
+            "emoji_only": "Somente Emoji (☀️)",
+            "text_temp": "Texto + Temp. (Ensolarado 25℃)",
+            "range": "Mín/Máx (20~30℃)",
+            "emoji_range": "Emoji + Mín/Máx (☀️ 20~30℃)"
+          }
+        }
+      },
+      "Outputs": {
+        "temp": {
+          "Label": "Clima {{city_display ?? city ?? auto_city}}",
+          "ShortLabel": " ",
+          "Unit": ""
+        }
+      },
+      "Conditions": {
+        "晴": "Ensolarado",
+        "多云": "Parcialmente nublado",
+        "阴": "Nublado",
+        "小雨": "Chuva fraca",
+        "中雨": "Chuva moderada",
+        "大雨": "Chuva forte",
+        "暴雨": "Temporal",
+        "阵雨": "Pancadas de chuva",
+        "雷阵雨": "Trovoadas",
+        "雷阵雨伴有冰雹": "Tempestade com granizo",
+        "雨夹雪": "Chuva com neve",
+        "小雪": "Neve fraca",
+        "中雪": "Neve moderada",
+        "大雪": "Neve forte",
+        "暴雪": "Nevasca",
+        "阵雪": "Pancadas de neve",
+        "雾": "Nevoeiro",
+        "霾": "Neblina seca",
+        "扬沙": "Areia suspensa",
+        "浮尘": "Poeira",
+        "沙尘暴": "Tempestade de areia",
+        "强沙尘暴": "Tempestade de areia intensa"
+      }
+    },
+    "WeiboHot": {
+      "Name": "Weibo em Alta",
+      "Desc": "Exibe em tempo real o assunto #1 em alta no Weibo (API chinesa weibo.com).",
+      "Outputs": {
+        "hot": {
+          "Label": "Weibo em Alta",
+          "ShortLabel": "WB",
+          "Unit": ""
+        }
+      }
+    }
+  }
+}

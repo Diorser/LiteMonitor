@@ -628,6 +628,7 @@ namespace LiteMonitor.src.Plugins
                 // 1. Value Injection
                 string val = PluginProcessor.ResolveTemplate(output.Format, inputs);
                 if (string.IsNullOrEmpty(val)) val = PluginConstants.STATUS_EMPTY;
+                else val = PluginLocalization.TranslateRuntimeValue(tmpl.Id, output.Key, val);
                 
                 // [Optimization] Check existing value to avoid string churn
                 string currentVal = InfoService.Instance.GetValue(keys.InjectKey);
@@ -649,9 +650,10 @@ namespace LiteMonitor.src.Plugins
                 }
 
                 // 3. Unit Injection
-                if (!string.IsNullOrEmpty(output.Unit))
+                string unitPattern = PluginLocalization.GetOutputUnit(tmpl.Id, output);
+                if (!string.IsNullOrEmpty(unitPattern))
                 {
-                    string resolvedUnit = PluginProcessor.ResolveTemplate(output.Unit, inputs);
+                    string resolvedUnit = PluginProcessor.ResolveTemplate(unitPattern, inputs);
                     string currentUnit = InfoService.Instance.GetValue(keys.InjectUnitKey);
 
                     if (resolvedUnit != currentUnit)
@@ -661,10 +663,13 @@ namespace LiteMonitor.src.Plugins
                 }
 
                 // 4. Dynamic Label Logic
-                string labelPattern = !string.IsNullOrEmpty(output.Label) ? output.Label : (tmpl.Meta.Name + " " + output.Key);
+                string tmplName = PluginLocalization.GetName(tmpl);
+                string rawLabelPattern = PluginLocalization.GetOutputLabel(tmpl.Id, output);
+                string rawShortPattern = PluginLocalization.GetOutputShortLabel(tmpl.Id, output);
+                string labelPattern = !string.IsNullOrEmpty(rawLabelPattern) ? rawLabelPattern : (tmplName + " " + output.Key);
                 
                 string newName = PluginProcessor.ResolveTemplate(labelPattern, inputs);
-                string newShort = PluginProcessor.ResolveTemplate(output.ShortLabel ?? "", inputs);
+                string newShort = PluginProcessor.ResolveTemplate(rawShortPattern ?? "", inputs);
                 
                 // Apply default values for missing inputs in labels
                 if (tmpl.Inputs != null)
@@ -711,10 +716,13 @@ namespace LiteMonitor.src.Plugins
                     try 
                     {
                         string itemKey = PluginConstants.DASH_PREFIX + injectKey;
-                        string labelPattern = !string.IsNullOrEmpty(output.Label) ? output.Label : (tmpl.Meta.Name + " " + output.Key);
+                        string tmplName = PluginLocalization.GetName(tmpl);
+                        string rawLabelPattern = PluginLocalization.GetOutputLabel(tmpl.Id, output);
+                        string rawShortPattern = PluginLocalization.GetOutputShortLabel(tmpl.Id, output);
+                        string labelPattern = !string.IsNullOrEmpty(rawLabelPattern) ? rawLabelPattern : (tmplName + " " + output.Key);
                         
                         string newName = PluginProcessor.ResolveTemplate(labelPattern, inputs);
-                        string newShort = PluginProcessor.ResolveTemplate(output.ShortLabel ?? "", inputs);
+                        string newShort = PluginProcessor.ResolveTemplate(rawShortPattern ?? "", inputs);
 
                         // Apply default values for missing inputs in labels
                         if (tmpl.Inputs != null)
@@ -745,7 +753,9 @@ namespace LiteMonitor.src.Plugins
                         try 
                         {
                             string itemKey = PluginConstants.DASH_PREFIX + injectKey;
-                            string fallback = !string.IsNullOrEmpty(output.Label) ? output.Label : (tmpl.Meta.Name + " " + output.Key);
+                            string tmplName = PluginLocalization.GetName(tmpl);
+                            string rawLabelPattern = PluginLocalization.GetOutputLabel(tmpl.Id, output);
+                            string fallback = !string.IsNullOrEmpty(rawLabelPattern) ? rawLabelPattern : (tmplName + " " + output.Key);
                             
                             // Remove template markers to make it look cleaner if possible
                             if (fallback.Contains("{{")) 

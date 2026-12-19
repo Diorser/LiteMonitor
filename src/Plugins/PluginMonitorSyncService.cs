@@ -75,20 +75,22 @@ namespace LiteMonitor.src.Plugins
                                 InfoService.Instance.InjectValue(itemKey, PluginConstants.STATUS_LOADING);
                             }
                             // ★★★ [新增] 顺便注入默认单位，这样 MetricUtils 就能查到了 ★★★
-                            InfoService.Instance.InjectValue(itemKey + ".Unit", output.Unit);
+                            string localizedUnit = PluginLocalization.GetOutputUnit(tmpl.Id, output);
+                            InfoService.Instance.InjectValue(itemKey + ".Unit", localizedUnit);
 
                             var item = settings.MonitorItems.FirstOrDefault(x => x.Key == itemKey);
 
-                            string labelPattern = output.Label;
-                            if (string.IsNullOrEmpty(labelPattern)) labelPattern = (tmpl.Meta.Name) + " " + output.Key;
+                            string tmplName = PluginLocalization.GetName(tmpl);
+                            string labelPattern = PluginLocalization.GetOutputLabel(tmpl.Id, output);
+                            if (string.IsNullOrEmpty(labelPattern)) labelPattern = tmplName + " " + output.Key;
 
                             string finalName = PluginProcessor.ResolveTemplate(labelPattern, mergedInputs);
-                            string finalShort = PluginProcessor.ResolveTemplate(output.ShortLabel, mergedInputs);
+                            string finalShort = PluginProcessor.ResolveTemplate(PluginLocalization.GetOutputShortLabel(tmpl.Id, output), mergedInputs);
 
                             if (item == null)
                             {
                                 // Create New Item
-                                string safeLabel = !string.IsNullOrEmpty(finalName) ? finalName : (tmpl.Meta.Name + " " + output.Key);
+                                string safeLabel = !string.IsNullOrEmpty(finalName) ? finalName : (tmplName + " " + output.Key);
                                 string safeShort = !string.IsNullOrEmpty(finalShort) ? finalShort : output.Key;
 
                                 // [Optimization] Smart Insert: Follow last sibling based on SortIndex
@@ -115,8 +117,8 @@ namespace LiteMonitor.src.Plugins
                                     DynamicLabel = safeLabel,
                                     TaskbarLabel = "", // Auto mode
                                     DynamicTaskbarLabel = safeShort,
-                                    UnitPanel = output.Unit,
-                                    UnitTaskbar = output.Unit, // [Fix] Sync Unit to Taskbar as well
+                                    UnitPanel = localizedUnit,
+                                    UnitTaskbar = localizedUnit, // [Fix] Sync Unit to Taskbar as well
                                     VisibleInPanel = true,
                                     SortIndex = nextSort,
                                     TaskbarSortIndex = nextTbSort,
@@ -127,7 +129,7 @@ namespace LiteMonitor.src.Plugins
                             else
                             {
                                 // Update Existing Item
-                                string safeLabel = !string.IsNullOrEmpty(finalName) ? finalName : (tmpl.Meta.Name + " " + output.Key);
+                                string safeLabel = !string.IsNullOrEmpty(finalName) ? finalName : (tmplName + " " + output.Key);
                                 string safeShort = !string.IsNullOrEmpty(finalShort) ? finalShort : output.Key;
 
                                 if (item.DynamicLabel != safeLabel) { item.DynamicLabel = safeLabel; changed = true; }
@@ -212,22 +214,23 @@ namespace LiteMonitor.src.Plugins
 
                                     string labelPattern;
                                     if (targetField == "short_label")
-                                        labelPattern = output.ShortLabel;
+                                        labelPattern = PluginLocalization.GetOutputShortLabel(tmpl.Id, output);
                                     else
-                                        labelPattern = output.Label;
+                                        labelPattern = PluginLocalization.GetOutputLabel(tmpl.Id, output);
 
-                                    if (string.IsNullOrEmpty(labelPattern)) labelPattern = tmpl.Meta.Name;
+                                    string tmplName = PluginLocalization.GetName(tmpl);
+                                    if (string.IsNullOrEmpty(labelPattern)) labelPattern = tmplName;
 
                                     string resolved = PluginProcessor.ResolveTemplate(labelPattern, mergedInputs);
 
                                     if (string.IsNullOrEmpty(resolved) || resolved.Contains("{{"))
-                                        return tmpl.Meta.Name + " " + output.Key;
+                                        return tmplName + " " + output.Key;
 
                                     return resolved;
                                 }
                             }
                         }
-                        return tmpl.Meta.Name;
+                        return PluginLocalization.GetName(tmpl);
                     }
                 }
             }

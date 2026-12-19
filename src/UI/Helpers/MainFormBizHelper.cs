@@ -369,7 +369,7 @@ namespace LiteMonitor.src.UI.Helpers
             {
                 try { File.Delete(tokenPath); } catch { }
                 string title = "⚡️LiteMonitor_v" + UpdateChecker.GetCurrentVersion();
-                string content = _cfg.Language == "zh" ? "🎉 软件已成功更新到最新版本！" : "🎉 Software updated to latest version!";
+                string content = LanguageManager.T("UI.UpdatedToLatest");
                 ShowNotification(title, content, ToolTipIcon.Info);
             }
         }

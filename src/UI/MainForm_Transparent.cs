@@ -122,9 +122,11 @@ namespace LiteMonitor
             // 语言加载
             if (string.IsNullOrEmpty(_cfg.Language))
             {
-                string sysLang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLower();
-                string langPath = Path.Combine(AppContext.BaseDirectory, "resources/lang", $"{sysLang}.json");
-                _cfg.Language = File.Exists(langPath) ? sysLang : "en";
+                _cfg.Language = LanguageManager.ResolveLangCode(null);
+            }
+            else
+            {
+                _cfg.Language = LanguageManager.ResolveLangCode(_cfg.Language);
             }
             LanguageManager.Load(_cfg.Language);
             _cfg.SyncToLanguage();
@@ -324,7 +326,7 @@ namespace LiteMonitor
                 if (src.WebServer.LiteWebServer.Instance?.Start(out string err) == false)
                 {
                      ShowNotification("WebServer Error", 
-                         (_cfg.Language == "zh" ? "Web服务启动失败: " : "Web Server Failed: ") + err, 
+                         string.Format(LanguageManager.T("UI.WebServerStartFailed"), err), 
                          ToolTipIcon.Error);
                 }
             }

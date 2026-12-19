@@ -459,7 +459,7 @@ namespace LiteMonitor
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("设置面板启动失败: " + ex.Message);
+                    MessageBox.Show(string.Format(LanguageManager.T("UI.OpenSettingsFailed"), ex.Message));
                 }
             };
             menu.Items.Add(itemSettings);
@@ -484,13 +484,14 @@ namespace LiteMonitor
                     }
                 };
 
-                foreach (var file in Directory.EnumerateFiles(langDir, "*.json"))
+                string activeLang = LanguageManager.ResolveLangCode(cfg.Language);
+                foreach (var file in Directory.EnumerateFiles(langDir, "*.json").OrderBy(f => f))
                 {
                     string code = Path.GetFileNameWithoutExtension(file);
 
-                    var item = new ToolStripMenuItem(code.ToUpper())
+                    var item = new ToolStripMenuItem(LanguageManager.GetDisplayName(code))
                     {
-                        Checked = cfg.Language.Equals(code, StringComparison.OrdinalIgnoreCase),
+                        Checked = activeLang.Equals(code, StringComparison.OrdinalIgnoreCase),
                         Tag = code
                     };
                     item.Click += onLangClick;
@@ -627,8 +628,7 @@ namespace LiteMonitor
              // === 发现新版本 ===
             if (UpdateChecker.IsUpdateFound)
             {
-                bool isZh = cfg.Language?.ToLower().Contains("zh") == true;
-                string text = isZh ? $"💡发现新版本(v{UpdateChecker.LatestVersionInfo?.latest})" : $"🔄New version(v{UpdateChecker.LatestVersionInfo?.latest})";
+                string text = string.Format(LanguageManager.T("UI.NewVersionFound"), UpdateChecker.LatestVersionInfo?.latest);
                 
                 var updateItem = new ToolStripMenuItem(text);
                 // 鼠标停留提示更新日期与内容摘要 (移除加粗和自定义颜色以解决托盘菜单闪烁问题)

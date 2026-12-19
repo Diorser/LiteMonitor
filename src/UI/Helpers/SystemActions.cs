@@ -84,7 +84,7 @@ namespace LiteMonitor.src.UI.Helpers
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Refresh failed: " + ex.Message);
+                MessageBox.Show(string.Format(LanguageManager.T("UI.RefreshIconsFailed"), ex.Message));
             }
         }
 
@@ -126,7 +126,7 @@ namespace LiteMonitor.src.UI.Helpers
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Clean temp failed: " + ex.Message);
+                    MessageBox.Show(string.Format(LanguageManager.T("UI.CleanTempFailed"), ex.Message));
                     return;
                 }
 
@@ -136,11 +136,8 @@ namespace LiteMonitor.src.UI.Helpers
                 else if (freedBytes > 1024 * 1024) sizeStr = $"{freedBytes / 1024.0 / 1024:F2} MB";
                 else sizeStr = $"{freedBytes / 1024.0:F2} KB";
 
-                bool isZh = LanguageManager.CurrentLang == "zh";
-                string title = isZh ? "系统清理" : "System Cleanup";
-                string message = isZh
-                    ? $"清理完成！\n共删除 {count} 个文件/文件夹\n释放空间: {sizeStr}"
-                    : $"Cleanup complete!\nDeleted {count} files/folders\nFreed space: {sizeStr}";
+                string title = LanguageManager.T("UI.CleanupTitle");
+                string message = string.Format(LanguageManager.T("UI.CleanupComplete"), count, sizeStr);
                 MessageBox.Show(message, title);
             });
         }
@@ -156,7 +153,7 @@ namespace LiteMonitor.src.UI.Helpers
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Failed to open Task Manager: " + ex.Message);
+                MessageBox.Show(string.Format(LanguageManager.T("UI.OpenTaskMgrFailed"), ex.Message));
             }
         }
 
@@ -179,7 +176,7 @@ namespace LiteMonitor.src.UI.Helpers
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Failed to restart Explorer: " + ex.Message);
+                MessageBox.Show(string.Format(LanguageManager.T("UI.RestartExplorerFailed"), ex.Message));
             }
         }
 
@@ -236,7 +233,7 @@ namespace LiteMonitor.src.UI.Helpers
             }
             catch (Exception ex)
             {
-                MessageBox.Show("无法打开链接: " + ex.Message);
+                MessageBox.Show(string.Format(LanguageManager.T("UI.OpenUrlFailed"), ex.Message));
             }
         }
 
@@ -260,7 +257,7 @@ namespace LiteMonitor.src.UI.Helpers
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Shutdown command failed: " + ex.Message);
+                MessageBox.Show(string.Format(LanguageManager.T("UI.ShutdownFailed"), ex.Message));
             }
         }
     }

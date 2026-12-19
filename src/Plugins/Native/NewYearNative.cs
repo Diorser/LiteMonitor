@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text.Json;
+using LiteMonitor.src.Core;
 
 namespace LiteMonitor.src.Plugins.Native
 {
@@ -15,9 +16,13 @@ namespace LiteMonitor.src.Plugins.Native
             var newYear = new DateTime(today.Year, 1, 1);
             if (newYear < today) newYear = newYear.AddYears(1);
 
+            string name = LanguageManager.IsZh
+                ? "元旦"
+                : (LanguageManager.CurrentLang.Equals("pt-br", StringComparison.OrdinalIgnoreCase) ? "Ano Novo" : "New Year's Day");
+
             return JsonSerializer.Serialize(new
             {
-                name = "元旦",
+                name,
                 date = newYear.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 rest = (newYear - today).Days
             });

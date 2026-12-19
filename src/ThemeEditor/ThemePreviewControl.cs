@@ -93,32 +93,32 @@ namespace LiteMonitor.ThemeEditor
 
             _groups.Add(new GroupLayoutInfo("CPU", new()
             {
-                new MetricItem { Key = "CPU.Load", Value = 23, DisplayValue = 23, Label = "CPU 使用率" },
-                new MetricItem { Key = "CPU.Temp", Value = 65, DisplayValue = 65, Label = "CPU 温度" }
+                new MetricItem { Key = "CPU.Load", Value = 23, DisplayValue = 23, Label = LanguageManager.T("Items.CPU.Load") },
+                new MetricItem { Key = "CPU.Temp", Value = 65, DisplayValue = 65, Label = LanguageManager.T("Items.CPU.Temp") }
             }));
 
             _groups.Add(new GroupLayoutInfo("GPU", new()
             {
-                new MetricItem { Key = "GPU.Load", Value = 90, DisplayValue = 90, Label = "GPU 使用率" },
-                new MetricItem { Key = "GPU.Temp", Value = 65, DisplayValue = 65, Label = "GPU 温度" },
-                new MetricItem { Key = "GPU.VRAM", Value = 41, DisplayValue = 41, Label = "VRAM 占用" }
+                new MetricItem { Key = "GPU.Load", Value = 90, DisplayValue = 90, Label = LanguageManager.T("Items.GPU.Load") },
+                new MetricItem { Key = "GPU.Temp", Value = 65, DisplayValue = 65, Label = LanguageManager.T("Items.GPU.Temp") },
+                new MetricItem { Key = "GPU.VRAM", Value = 41, DisplayValue = 41, Label = LanguageManager.T("Items.GPU.VRAM") }
             }));
 
             _groups.Add(new GroupLayoutInfo("MEM", new()
             {
-                new MetricItem { Key = "MEM.Load", Value = 68, DisplayValue = 68, Label = "内存占用" }
+                new MetricItem { Key = "MEM.Load", Value = 68, DisplayValue = 68, Label = LanguageManager.T("Items.MEM.Load") }
             }));
 
             _groups.Add(new GroupLayoutInfo("DISK", new()
             {
-                new MetricItem { Key = "DISK.Read", Value = 1024 * 500, Label = "磁盘读取" },
-                new MetricItem { Key = "DISK.Write", Value = 1024 * 3320, Label = "磁盘写入" }
+                new MetricItem { Key = "DISK.Read", Value = 1024 * 500, Label = LanguageManager.T("Items.DISK.Read") },
+                new MetricItem { Key = "DISK.Write", Value = 1024 * 3320, Label = LanguageManager.T("Items.DISK.Write") }
             }));
 
             _groups.Add(new GroupLayoutInfo("NET", new()
             {
-                new MetricItem { Key = "NET.Up", Value = 1024 * 80, Label = "上传速度" },
-                new MetricItem { Key = "NET.Down", Value = 1024 * 38000, Label = "下载速度" }
+                new MetricItem { Key = "NET.Up", Value = 1024 * 80, Label = LanguageManager.T("Items.NET.Up") },
+                new MetricItem { Key = "NET.Down", Value = 1024 * 38000, Label = LanguageManager.T("Items.NET.Down") }
             }));
 
             if (_layout != null)
@@ -175,7 +175,7 @@ namespace LiteMonitor.ThemeEditor
             catch (Exception ex)
             {
                 e.Graphics.DrawString(
-                    $"Render Error:\n{ex.Message}",
+                    string.Format(LanguageManager.T("ThemeEd.RenderError"), ex.Message),
                     this.Font,
                     Brushes.Red,
                     new PointF(5, 5)

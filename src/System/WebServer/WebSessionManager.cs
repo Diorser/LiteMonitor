@@ -13,11 +13,15 @@ namespace LiteMonitor.src.WebServer
     {
         private readonly ConcurrentDictionary<TcpClient, bool> _wsClients = new();
         private readonly Action<Utf8JsonWriter> _dataProvider;
+        private readonly Func<(string lang, string i18nJson)>? _uiContextProvider;
         private volatile bool _isRunning = false;
 
-        public WebSessionManager(Action<Utf8JsonWriter> dataProvider)
+        private const string DefaultWebI18nJson = "{\"runtime\":\"RUNTIME\",\"authTitle\":\"Password\",\"authPlaceholder\":\"Enter Password...\",\"authConnect\":\"Connect\",\"authWrong\":\"Wrong Password\",\"authBtnTitle\":\"Enter Password\",\"live\":\"LIVE\",\"offline\":\"OFFLINE\",\"connecting\":\"CONNECTING\"}";
+
+        public WebSessionManager(Action<Utf8JsonWriter> dataProvider, Func<(string lang, string i18nJson)>? uiContextProvider = null)
         {
             _dataProvider = dataProvider;
+            _uiContextProvider = uiContextProvider;
         }
 
         public void Start()
@@ -178,10 +182,13 @@ namespace LiteMonitor.src.WebServer
                 // 默认返回首页
                 string iconBase64 = WebPageContent.GetAppIconBase64();
                 bool authRequired = !string.IsNullOrEmpty(Settings.Load().WebServerPassword);
+                var (lang, i18nJson) = _uiContextProvider?.Invoke() ?? ("en-US", DefaultWebI18nJson);
                 
                 string html = WebPageContent.IndexHtml
                     .Replace("{{FAVICON}}", !string.IsNullOrEmpty(iconBase64) ? $"<link rel='icon' type='image/png' href='data:image/png;base64,{iconBase64}'>" : "")
-                    .Replace("{{AUTH_REQUIRED}}", authRequired.ToString().ToLower());
+                    .Replace("{{AUTH_REQUIRED}}", authRequired.ToString().ToLower())
+                    .Replace("{{LANG}}", string.IsNullOrWhiteSpace(lang) ? "en-US" : lang)
+                    .Replace("{{WEB_I18N}}", string.IsNullOrWhiteSpace(i18nJson) ? DefaultWebI18nJson : i18nJson);
                 
                 byte[] data = Encoding.UTF8.GetBytes(html);
                 SendHttpResponse(stream, 200, "text/html; charset=utf-8", data, data.Length);

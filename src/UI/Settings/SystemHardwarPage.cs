@@ -125,7 +125,7 @@ namespace LiteMonitor.src.UI.SettingsPage
             catch (Exception ex)
             {
                 // 记录日志，或者只是简单地忽略（硬件读取失败不应该影响用户进入设置）
-                Console.WriteLine("硬件列表加载失败: " + ex.Message);
+                Console.WriteLine("Hardware list load failed: " + ex.Message);
             }
             finally
             {
@@ -221,14 +221,20 @@ namespace LiteMonitor.src.UI.SettingsPage
         {
             var group = new LiteSettingsGroup(LanguageManager.T("Menu.SystemSettings"));
             
-            var langs = new List<string>();
+            var langOptions = new List<object>();
             string langDir = Path.Combine(AppContext.BaseDirectory, "resources/lang");
             if (Directory.Exists(langDir))
-                langs.AddRange(Directory.EnumerateFiles(langDir, "*.json").Select(f => Path.GetFileNameWithoutExtension(f).ToUpper()));
-            
-            group.AddCombo(this, "Menu.Language", langs,
-                () => string.IsNullOrEmpty(Config?.Language) ? LanguageManager.CurrentLang.ToUpper() : Config.Language.ToUpper(),
-                v => { if(Config!=null) Config.Language = v.ToLower(); }
+            {
+                foreach (var file in Directory.EnumerateFiles(langDir, "*.json").OrderBy(f => f))
+                {
+                    string code = Path.GetFileNameWithoutExtension(file);
+                    langOptions.Add(new { Label = LanguageManager.GetDisplayName(code), Value = code });
+                }
+            }
+
+            group.AddComboPair(this, LanguageManager.T("Menu.Language"), langOptions,
+                () => LanguageManager.ResolveLangCode(Config?.Language),
+                v => { if (Config != null) Config.Language = v; }
             );
 
             group.AddToggle(this, "Menu.AutoStart", () => Config?.AutoStart ?? false, v => { if(Config!=null) Config.AutoStart = v; });

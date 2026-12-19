@@ -39,7 +39,7 @@ namespace LiteMonitor.ThemeEditor
 
         public ThemeEditorForm()
         {
-            Text = "LiteMonitor Theme Editor";
+            Text = LanguageManager.T("Menu.ThemeEditor");
             StartPosition = FormStartPosition.CenterScreen;
             
             // DPI 缩放支持
@@ -90,15 +90,15 @@ namespace LiteMonitor.ThemeEditor
             pageColors = new Panel { AutoScroll = true, Dock = DockStyle.Fill };
             
             
-            var tpColors = new TabPage(" 颜色 / Colors ");
+            var tpColors = new TabPage(LanguageManager.T("ThemeEd.TabColors"));
             tpColors.Controls.Add(pageColors);
             tab.TabPages.Add(tpColors);
 
-            var tpFont = new TabPage(" 字体 / Font ");
+            var tpFont = new TabPage(LanguageManager.T("ThemeEd.TabFont"));
             tpFont.Controls.Add(pageFont);
             tab.TabPages.Add(tpFont);
 
-            var tpLayout = new TabPage(" 界面布局 / Layout ");
+            var tpLayout = new TabPage(LanguageManager.T("ThemeEd.TabLayout"));
             tpLayout.Controls.Add(pageLayout);
             tab.TabPages.Add(tpLayout);
 
@@ -134,20 +134,20 @@ namespace LiteMonitor.ThemeEditor
             leftPanel.Controls.Add(lstThemes);
 
             
-            btnDelete = new Button { Text = "删除主题 / Delete Theme", Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
+            btnDelete = new Button { Text = LanguageManager.T("ThemeEd.Delete"), Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
             btnDelete.Click += (_, __) => CmdDeleteTheme();
             leftPanel.Controls.Add(btnDelete);
 
-            btnCopy = new Button { Text = "复制主题 / Copy Theme", Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
+            btnCopy = new Button { Text = LanguageManager.T("ThemeEd.Copy"), Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
             btnCopy.Click += (_, __) => CmdCopyTheme();
             leftPanel.Controls.Add(btnCopy);
 
-            btnRename = new Button { Text = "重命名主题 / Rename Theme", Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
+            btnRename = new Button { Text = LanguageManager.T("ThemeEd.Rename"), Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
             btnRename.Click += (_, __) => CmdRenameTheme();
             leftPanel.Controls.Add(btnRename);
 
              
-            btnNew = new Button { Text = "新建主题 / New Theme", Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
+            btnNew = new Button { Text = LanguageManager.T("ThemeEd.New"), Dock = DockStyle.Top, Height = (int)(40 * dpiScale) };
             btnNew.Click += (_, __) => CmdNewTheme();
             leftPanel.Controls.Add(btnNew);
             
@@ -212,7 +212,7 @@ namespace LiteMonitor.ThemeEditor
             }
             catch (Exception ex)
             {
-                MessageBox.Show("无法加载主题：\n" + ex.Message);
+                MessageBox.Show(string.Format(LanguageManager.T("ThemeEd.LoadError"), ex.Message));
                 return;
             }
 
@@ -265,7 +265,7 @@ namespace LiteMonitor.ThemeEditor
             //AddNum("界面宽度 / Width (px)", () => L.Width, v => L.Width = v);
             pageLayout.Controls.Add(new Label
             {
-                Text = "说明：窗体圆角设置暂不支持预览 且仅win10下修改圆角有效",
+                Text = LanguageManager.T("ThemeEd.CornerNote"),
                 Location = new Point((int)(10 * dpiScale), y),
                 Width = (int)(350 * dpiScale),
                 Height = (int)(20 * dpiScale), // Fix DPI clipping
@@ -273,15 +273,15 @@ namespace LiteMonitor.ThemeEditor
                 Font = new Font("Microsoft YaHei UI", 8f)
             });
             y += (int)(25 * dpiScale);
-            AddNum("窗体圆角 / CornerRadius (px)", () => L.CornerRadius, v => L.CornerRadius = v);
-            AddNum("行高 / RowHeight (px)", () => L.RowHeight, v => L.RowHeight = v);
-            AddNum("内边距 / Padding (px)", () => L.Padding, v => L.Padding = v);
-            AddNum("组块圆角 / GroupRadius (px)", () => L.GroupRadius, v => L.GroupRadius = v);
-            AddNum("组块内边距 / GroupPadding (px)", () => L.GroupPadding, v => L.GroupPadding = v);
-            AddNum("组块间距 / GroupSpacing (px)", () => L.GroupSpacing, v => L.GroupSpacing = v);
-            AddNum("组块底部留白 / GroupBottom (px)", () => L.GroupBottom, v => L.GroupBottom = v);
-            AddNum("监控项间距 / ItemGap (px)", () => L.ItemGap, v => L.ItemGap = v);
-            AddNum("组标题偏移 / GroupTitleOffset (px)", () => L.GroupTitleOffset, v => L.GroupTitleOffset = v);
+            AddNum(LanguageManager.T("ThemeEd.CornerRadius"), () => L.CornerRadius, v => L.CornerRadius = v);
+            AddNum(LanguageManager.T("ThemeEd.RowHeight"), () => L.RowHeight, v => L.RowHeight = v);
+            AddNum(LanguageManager.T("ThemeEd.Padding"), () => L.Padding, v => L.Padding = v);
+            AddNum(LanguageManager.T("ThemeEd.GroupRadius"), () => L.GroupRadius, v => L.GroupRadius = v);
+            AddNum(LanguageManager.T("ThemeEd.GroupPadding"), () => L.GroupPadding, v => L.GroupPadding = v);
+            AddNum(LanguageManager.T("ThemeEd.GroupSpacing"), () => L.GroupSpacing, v => L.GroupSpacing = v);
+            AddNum(LanguageManager.T("ThemeEd.GroupBottom"), () => L.GroupBottom, v => L.GroupBottom = v);
+            AddNum(LanguageManager.T("ThemeEd.ItemGap"), () => L.ItemGap, v => L.ItemGap = v);
+            AddNum(LanguageManager.T("ThemeEd.GroupTitleOffset"), () => L.GroupTitleOffset, v => L.GroupTitleOffset = v);
 
             AddSaveButton(pageLayout);
         }
@@ -365,17 +365,17 @@ namespace LiteMonitor.ThemeEditor
 
             var F = _theme.Font;
 
-            AddFontCombo("主字体 / Font Family", () => F.Family, v => F.Family = v);
-            AddFontCombo("数值字体 / Value Font", () => F.ValueFamily, v => F.ValueFamily = v);
+            AddFontCombo(LanguageManager.T("ThemeEd.FontFamily"), () => F.Family, v => F.Family = v);
+            AddFontCombo(LanguageManager.T("ThemeEd.ValueFont"), () => F.ValueFamily, v => F.ValueFamily = v);
 
-            AddNum("标题字号 / Title Size (pt)", () => F.Title, v => F.Title = v);
-            AddNum("组标题字号 / GroupTitle Size (pt)", () => F.Group, v => F.Group = v);
-            AddNum("项目字号 / Item Size (pt)", () => F.Item, v => F.Item = v);
-            AddNum("数值字号 / Value Size (pt)", () => F.Value, v => F.Value = v);
+            AddNum(LanguageManager.T("ThemeEd.TitleSize"), () => F.Title, v => F.Title = v);
+            AddNum(LanguageManager.T("ThemeEd.GroupSize"), () => F.Group, v => F.Group = v);
+            AddNum(LanguageManager.T("ThemeEd.ItemSize"), () => F.Item, v => F.Item = v);
+            AddNum(LanguageManager.T("ThemeEd.ValueSize"), () => F.Value, v => F.Value = v);
 
             var chkBold = new CheckBox
             {
-                Text = "加粗 / Bold",   
+                Text = LanguageManager.T("ThemeEd.Bold"),   
                 Location = new Point((int)(10 * dpiScale), y),
                 Checked = F.Bold
             };
@@ -463,21 +463,21 @@ namespace LiteMonitor.ThemeEditor
 
             var C = _theme.Color;
 
-            AddColor("背景色 / Background", () => C.Background, v => C.Background = v);
-            AddColor("组背景 / GroupBackground", () => C.GroupBackground, v => C.GroupBackground = v);
+            AddColor(LanguageManager.T("ThemeEd.Background"), () => C.Background, v => C.Background = v);
+            AddColor(LanguageManager.T("ThemeEd.GroupBackground"), () => C.GroupBackground, v => C.GroupBackground = v);
 
-            AddColor("标题字体 / TextTitle", () => C.TextTitle, v => C.TextTitle = v);
-            AddColor("组标题字体 / TextGroup", () => C.TextGroup, v => C.TextGroup = v);
-            AddColor("普通字体 / TextPrimary", () => C.TextPrimary, v => C.TextPrimary = v);
+            AddColor(LanguageManager.T("ThemeEd.TextTitle"), () => C.TextTitle, v => C.TextTitle = v);
+            AddColor(LanguageManager.T("ThemeEd.TextGroup"), () => C.TextGroup, v => C.TextGroup = v);
+            AddColor(LanguageManager.T("ThemeEd.TextPrimary"), () => C.TextPrimary, v => C.TextPrimary = v);
 
-            AddColor("安全值颜色 / ValueSafe", () => C.ValueSafe, v => C.ValueSafe = v);    
-            AddColor("警告值颜色 / ValueWarn", () => C.ValueWarn, v => C.ValueWarn = v);
-            AddColor("严重值颜色 / ValueCrit", () => C.ValueCrit, v => C.ValueCrit = v);
+            AddColor(LanguageManager.T("ThemeEd.ValueSafe"), () => C.ValueSafe, v => C.ValueSafe = v);    
+            AddColor(LanguageManager.T("ThemeEd.ValueWarn"), () => C.ValueWarn, v => C.ValueWarn = v);
+            AddColor(LanguageManager.T("ThemeEd.ValueCrit"), () => C.ValueCrit, v => C.ValueCrit = v);
 
-            AddColor("进度条背景 / BarBackground", () => C.BarBackground, v => C.BarBackground = v);
-            AddColor("进度条低位 / BarLow", () => C.BarLow, v => C.BarLow = v);
-            AddColor("进度条中位 / BarMid", () => C.BarMid, v => C.BarMid = v);
-            AddColor("进度条高位 / BarHigh", () => C.BarHigh, v => C.BarHigh = v);  
+            AddColor(LanguageManager.T("ThemeEd.BarBackground"), () => C.BarBackground, v => C.BarBackground = v);
+            AddColor(LanguageManager.T("ThemeEd.BarLow"), () => C.BarLow, v => C.BarLow = v);
+            AddColor(LanguageManager.T("ThemeEd.BarMid"), () => C.BarMid, v => C.BarMid = v);
+            AddColor(LanguageManager.T("ThemeEd.BarHigh"), () => C.BarHigh, v => C.BarHigh = v);  
 
             AddSaveButton(pageColors);
         }
@@ -491,7 +491,7 @@ namespace LiteMonitor.ThemeEditor
             
             var btn = new Button
             {
-                Text = "保存主题 / Save Theme",
+                Text = LanguageManager.T("ThemeEd.Save"),
                 Width = (int)(200 * dpiScale),
                 Height = (int)(40 * dpiScale),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
@@ -522,9 +522,8 @@ namespace LiteMonitor.ThemeEditor
                 RefreshMainFormThemeMenu();
 
                 // 合并保存成功和是否应用主题的弹窗
-                var result = MessageBox.Show("主题已保存 / Saved Theme: " + _currentThemeName +
-                    "\n\n是否立即应用此主题？\nApply this theme now?",
-                    "保存成功 / Save Success",
+                var result = MessageBox.Show(string.Format(LanguageManager.T("ThemeEd.SavedPrompt"), _currentThemeName),
+                    LanguageManager.T("ThemeEd.SaveSuccessTitle"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question);
 
@@ -536,8 +535,8 @@ namespace LiteMonitor.ThemeEditor
             }
             catch (Exception ex)
             {
-                MessageBox.Show("保存失败 / Save Failed:\n" + ex.Message,
-                    "错误 / Error",
+                MessageBox.Show(string.Format(LanguageManager.T("ThemeEd.SaveFailed"), ex.Message),
+                    LanguageManager.T("ThemeEd.ErrorTitle"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -597,7 +596,7 @@ namespace LiteMonitor.ThemeEditor
         // ============================================================
         private void CmdNewTheme()
         {
-            string name = InputBox("输入新主题名称 / New Theme Name:");
+            string name = InputBox(LanguageManager.T("ThemeEd.NewPrompt"));
             if (string.IsNullOrWhiteSpace(name)) return;
 
             try
@@ -616,7 +615,7 @@ namespace LiteMonitor.ThemeEditor
         {
             if (_currentThemeName == "") return;
 
-            string name = InputBox("输入新的主题名称 / Rename Theme Name:", _currentThemeName);
+            string name = InputBox(LanguageManager.T("ThemeEd.RenamePrompt"), _currentThemeName);
             if (string.IsNullOrWhiteSpace(name)) return;
 
             try
@@ -635,7 +634,7 @@ namespace LiteMonitor.ThemeEditor
         {
             if (_currentThemeName == "") return;
 
-            string name = InputBox("复制的主题名称 / Copy Theme Name:", _currentThemeName + "_copy");
+            string name = InputBox(LanguageManager.T("ThemeEd.CopyPrompt"), _currentThemeName + "_copy");
             if (string.IsNullOrWhiteSpace(name)) return;
 
             try
@@ -654,7 +653,7 @@ namespace LiteMonitor.ThemeEditor
         {
             if (_currentThemeName == "") return;
 
-            if (MessageBox.Show($"确定删除主题 / Delete Theme: {_currentThemeName}？", "提示 / Confirm:",
+            if (MessageBox.Show(string.Format(LanguageManager.T("ThemeEd.DeleteConfirm"), _currentThemeName), LanguageManager.T("ThemeEd.ConfirmTitle"),
                 MessageBoxButtons.YesNo) != DialogResult.Yes)
                 return;
 
@@ -694,7 +693,7 @@ namespace LiteMonitor.ThemeEditor
 
             Button ok = new Button
             {
-                Text = "确定 / OK",
+                Text = LanguageManager.T("ThemeEd.OK"),
                 Left = (int)(80 * dpiScale),
                 Top = (int)(60 * dpiScale),
                 Width = (int)(100 * dpiScale),
@@ -704,7 +703,7 @@ namespace LiteMonitor.ThemeEditor
 
             Button cancel = new Button
             {
-                Text = "取消 / Cancel",
+                Text = LanguageManager.T("ThemeEd.Cancel"),
                 Left = (int)(180 * dpiScale),
                 Top = (int)(60 * dpiScale),
                 Width = (int)(100 * dpiScale),

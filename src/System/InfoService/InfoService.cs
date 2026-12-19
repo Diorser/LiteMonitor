@@ -65,7 +65,7 @@ namespace LiteMonitor.src.SystemServices.InfoService
             {
                 _data[KEY_HOST] = Environment.MachineName; // Hostname always available
                 _data[KEY_IP]   = DEFAULT_IP;
-                _data[KEY_TIME] = DateTime.Now.ToString("ddd HH:mm:ss"); // ★★★ 立即赋值当前时间，不再使用 00:00:00 默认值 ★★★
+                _data[KEY_TIME] = DateTime.Now.ToString("ddd HH:mm:ss", LanguageManager.GetCulture()); // ★★★ 立即赋值当前时间，不再使用 00:00:00 默认值 ★★★
             }
             
             // [Fix #287] 监听网络变更，立即触发IP刷新
@@ -219,7 +219,7 @@ namespace LiteMonitor.src.SystemServices.InfoService
             if (isNewSecond)
             {
                 _lastSecond = now.Second;
-                _lastTimeStr = now.ToString("ddd HH:mm:ss");
+                _lastTimeStr = now.ToString("ddd HH:mm:ss", LanguageManager.GetCulture());
                 SetData(KEY_TIME, _lastTimeStr);
             }
 
@@ -254,13 +254,13 @@ namespace LiteMonitor.src.SystemServices.InfoService
 
                 if (ts.TotalDays < 1)
                 {
-                    _lastUptimeStr = LanguageManager.CurrentLang == "zh"
+                    _lastUptimeStr = LanguageManager.IsZh
                         ? $"{ts.Hours}时 {ts.Minutes}分"
                         : $"{ts.Hours}h {ts.Minutes}m";
                 }
                 else
                 {
-                    _lastUptimeStr = LanguageManager.CurrentLang == "zh"
+                    _lastUptimeStr = LanguageManager.IsZh
                         ? $"{(int)ts.TotalDays}天 {ts.Hours}时 {ts.Minutes}分"
                         : $"{(int)ts.TotalDays}d {ts.Hours}h {ts.Minutes}m";
                 }
