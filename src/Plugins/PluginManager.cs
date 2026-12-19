@@ -140,9 +140,12 @@ namespace LiteMonitor.src.Plugins
 
         public void Reload(Settings cfg)
         {
+            if (cfg == null) return;
+            var instances = cfg.PluginInstances ?? new List<PluginInstanceConfig>();
+
             // 1. Identify active instances
             var currentIds = _timers.Keys.ToList();
-            var newInstances = cfg.PluginInstances.Where(x => x.Enabled).ToDictionary(x => x.Id);
+            var newInstances = instances.Where(x => x.Enabled).ToDictionary(x => x.Id);
 
             // 2. Process Removals
             foreach (var id in currentIds)
@@ -182,7 +185,6 @@ namespace LiteMonitor.src.Plugins
                     var tmpl = _templates.FirstOrDefault(x => x.Id == inst.TemplateId);
                     if (tmpl != null)
                     {
-                        
                         PluginMonitorSyncService.Instance.SyncMonitorItem(inst, tmpl, saveIfChanged: false);
                         StartInstance(inst, tmpl);
                         _configSnapshots[inst.Id] = newHash;
@@ -195,10 +197,29 @@ namespace LiteMonitor.src.Plugins
             // Let's save just in case structure changed.
             Settings.Load().Save();
         }
+
+        public async Task RefreshActivePluginsAsync(Settings cfg, System.Threading.CancellationToken token = default)
+        {
+            if (cfg == null) return;
+            Reload(cfg);
+            var instances = cfg.PluginInstances ?? new List<PluginInstanceConfig>();
+            var tasks = new List<Task>();
+            foreach (var inst in instances)
+            {
+                if (!inst.Enabled) continue;
+                var tmpl = _templates.FirstOrDefault(x => x.Id == inst.TemplateId);
+                if (tmpl == null) continue;
+                tasks.Add(_executor.ExecuteInstanceAsync(inst, tmpl, token));
+            }
+            if (tasks.Count > 0)
+            {
+                await Task.WhenAll(tasks);
+            }
+        }
         
         private string GetConfigHash(PluginInstanceConfig inst)
         {
-            try { return JsonSerializer.Serialize(inst); } catch { return ""; }
+            try { return $"{LanguageManager.CurrentLang}|{JsonSerializer.Serialize(inst)}"; } catch { return LanguageManager.CurrentLang ?? ""; }
         }
 
         private void StopInstance(string instanceId)

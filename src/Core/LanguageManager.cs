@@ -19,6 +19,8 @@ namespace LiteMonitor.src.Core
         // ★★★ 1. 新增：用户自定义覆盖字典 ★★★
         private static Dictionary<string, string> _overrides = new(StringComparer.OrdinalIgnoreCase);
         private static readonly ConcurrentDictionary<string, string> _displayNames = new(StringComparer.OrdinalIgnoreCase);
+        private static Dictionary<string, HashSet<string>>? _allLangValuesCache;
+        private static readonly object _allLangCacheLock = new object();
 
         private static readonly Dictionary<string, string> _defaultDisplayNames = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -411,6 +413,57 @@ namespace LiteMonitor.src.Core
         {
             if (string.IsNullOrEmpty(key)) return false;
             return _overrides.ContainsKey(key) || _texts.ContainsKey(key);
+        }
+
+        public static bool MatchesAnyLanguageValue(string key, string? value)
+        {
+            if (string.IsNullOrEmpty(key) || value == null) return false;
+
+            if (_texts.TryGetValue(key, out var cur) && string.Equals(cur, value, StringComparison.Ordinal))
+                return true;
+            if (_enFallbackTexts.TryGetValue(key, out var enVal) && string.Equals(enVal, value, StringComparison.Ordinal))
+                return true;
+
+            var cache = GetOrBuildAllLangValuesCache();
+            return cache.TryGetValue(key, out var set) && set.Contains(value);
+        }
+
+        private static Dictionary<string, HashSet<string>> GetOrBuildAllLangValuesCache()
+        {
+            lock (_allLangCacheLock)
+            {
+                if (_allLangValuesCache != null) return _allLangValuesCache;
+
+                var map = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    var dir = Path.Combine(AppContext.BaseDirectory, "resources/lang");
+                    if (Directory.Exists(dir))
+                    {
+                        foreach (var file in Directory.EnumerateFiles(dir, "*.json"))
+                        {
+                            try
+                            {
+                                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                                foreach (var kv in Flatten(doc.RootElement))
+                                {
+                                    if (!map.TryGetValue(kv.Key, out var set))
+                                    {
+                                        set = new HashSet<string>(StringComparer.Ordinal);
+                                        map[kv.Key] = set;
+                                    }
+                                    set.Add(kv.Value);
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+
+                _allLangValuesCache = map;
+                return _allLangValuesCache;
+            }
         }
 
         public static void Load(string langCode)

@@ -771,6 +771,13 @@
         "浮尘": "Floating Dust",
         "沙尘暴": "Sandstorm",
         "强沙尘暴": "Severe Sandstorm"
+      },
+      "Connectors": {
+        "转": " to ",
+        "间": " / ",
+        "到": " to ",
+        "伴有": " w/ ",
+        "夹": " w/ "
       }
     },
     "WeiboHot": {

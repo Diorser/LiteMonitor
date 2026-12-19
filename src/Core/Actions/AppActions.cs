@@ -55,21 +55,26 @@ namespace LiteMonitor.src.Core.Actions
         // 1. 核心系统动作 (语言、开机自启)
         // =============================================================
 
-        public static void ApplyLanguage(Settings cfg, UIController? ui, MainForm form)
+        public static void ApplyLanguage(Settings cfg, UIController? ui, MainForm? form)
         {
+            if (cfg == null) return;
+
             // 1. 加载语言资源
             LanguageManager.Load(cfg.Language);
             
             // 2. 同步自定义名称 (防止语言包覆盖了用户的自定义重命名)
             cfg.SyncToLanguage();
 
-            // 3. 刷新主题（这也同时刷新了字体、布局计算、Timer间隔等）
+            // 3. 刷新插件多语言元数据、监控项与实例调度
+            PluginManager.Instance.Reload(cfg);
+
+            // 4. 刷新主题（这也同时刷新了字体、布局计算、Timer间隔等）
             ui?.ApplyTheme(cfg.Skin);
             
-            // 4. 重建右键菜单（更新文字）
-            form.RebuildMenus();
+            // 5. 重建右键菜单（更新文字）
+            form?.RebuildMenus();
             
-            // 5. 刷新任务栏窗口（如果有）
+            // 6. 刷新任务栏窗口（如果有）
             ReloadTaskbarWindows();
         }
 

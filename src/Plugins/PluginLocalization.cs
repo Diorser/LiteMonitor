@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using LiteMonitor.src.Core;
 
 namespace LiteMonitor.src.Plugins
@@ -117,6 +118,41 @@ namespace LiteMonitor.src.Plugins
             return "https://github.com/Diorser/LiteMonitor/blob/master/resources/plugins/PLUGIN_DEV_GUIDE.md";
         }
 
+        private static readonly string[] WeatherConnectorsOrdered =
+        {
+            "伴有",
+            "转",
+            "间",
+            "到",
+            "夹"
+        };
+
+        private static bool ContainsCjk(string text)
+        {
+            foreach (char c in text)
+            {
+                if (c >= '\u4e00' && c <= '\u9fff') return true;
+            }
+            return false;
+        }
+
+        private static string GetConnectorReplacement(string connector)
+        {
+            string key = $"Plugins.Weather.Connectors.{connector}";
+            if (LanguageManager.TryGet(key, out var localized) && !string.IsNullOrEmpty(localized))
+                return localized;
+
+            return connector switch
+            {
+                "转" => " to ",
+                "间" => " / ",
+                "到" => " to ",
+                "伴有" => " w/ ",
+                "夹" => " w/ ",
+                _ => " "
+            };
+        }
+
         public static string TranslateRuntimeValue(string tmplId, string outputKey, string val)
         {
             if (string.IsNullOrEmpty(val) || LanguageManager.IsZh) return val;
@@ -124,21 +160,88 @@ namespace LiteMonitor.src.Plugins
             if (string.Equals(tmplId, "Weather", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(outputKey, "temp", StringComparison.OrdinalIgnoreCase))
             {
-                foreach (var token in WeatherConditionsOrdered)
+                if (!ContainsCjk(val)) return val;
+
+                var sb = new StringBuilder(val.Length * 2);
+                int i = 0;
+                bool changed = false;
+
+                while (i < val.Length)
                 {
-                    if (!val.Contains(token, StringComparison.Ordinal)) continue;
+                    bool matched = false;
 
-                    string lookupToken = token == "冰雹" && !LanguageManager.HasKey("Plugins.Weather.Conditions.冰雹")
-                        ? "雷阵雨伴有冰雹"
-                        : token;
-
-                    string key = $"Plugins.Weather.Conditions.{lookupToken}";
-                    if (LanguageManager.TryGet(key, out var localized) && !string.IsNullOrEmpty(localized))
+                    // Handle compound intensity ranges like "小到中雨", "中到大雨", "大到暴雨", "小到中雪", "中到大雪", "大到暴雪"
+                    if (i + 4 <= val.Length && val[i + 1] == '到' &&
+                        (val[i] == '小' || val[i] == '中' || val[i] == '大') &&
+                        (val[i + 3] == '雨' || val[i + 3] == '雪'))
                     {
-                        return val.Replace(token, localized, StringComparison.Ordinal);
+                        string firstCond = $"{val[i]}{val[i + 3]}";
+                        string secondCond = val.Substring(i + 2, 2);
+                        string firstKey = $"Plugins.Weather.Conditions.{firstCond}";
+                        string secondKey = $"Plugins.Weather.Conditions.{secondCond}";
+                        if (LanguageManager.TryGet(firstKey, out var firstLoc) && !string.IsNullOrEmpty(firstLoc) &&
+                            LanguageManager.TryGet(secondKey, out var secondLoc) && !string.IsNullOrEmpty(secondLoc))
+                        {
+                            sb.Append(firstLoc);
+                            sb.Append(GetConnectorReplacement("到"));
+                            sb.Append(secondLoc);
+                            i += 4;
+                            matched = true;
+                            changed = true;
+                            continue;
+                        }
                     }
-                    break;
+
+                    foreach (var token in WeatherConditionsOrdered)
+                    {
+                        if (i + token.Length > val.Length) continue;
+                        if (string.CompareOrdinal(val, i, token, 0, token.Length) != 0) continue;
+
+                        string lookupToken = token == "冰雹" && !LanguageManager.HasKey("Plugins.Weather.Conditions.冰雹")
+                            ? "雷阵雨伴有冰雹"
+                            : token;
+
+                        string key = $"Plugins.Weather.Conditions.{lookupToken}";
+                        if (LanguageManager.TryGet(key, out var localized) && !string.IsNullOrEmpty(localized))
+                        {
+                            sb.Append(localized);
+                            i += token.Length;
+                            matched = true;
+                            changed = true;
+                            break;
+                        }
+                    }
+
+                    if (matched) continue;
+
+                    foreach (var conn in WeatherConnectorsOrdered)
+                    {
+                        if (i + conn.Length > val.Length) continue;
+                        if (string.CompareOrdinal(val, i, conn, 0, conn.Length) != 0) continue;
+
+                        string rep = GetConnectorReplacement(conn);
+                        if (sb.Length > 0 && sb[sb.Length - 1] == ' ' && rep.StartsWith(" "))
+                            sb.Append(rep, 1, rep.Length - 1);
+                        else
+                            sb.Append(rep);
+
+                        i += conn.Length;
+                        if (rep.EndsWith(" ") && i < val.Length && val[i] == ' ')
+                            i++;
+
+                        matched = true;
+                        changed = true;
+                        break;
+                    }
+
+                    if (!matched)
+                    {
+                        sb.Append(val[i]);
+                        i++;
+                    }
                 }
+
+                return changed ? sb.ToString() : val;
             }
 
             return val;

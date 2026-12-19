@@ -769,6 +769,13 @@
         "浮尘": "Poeira",
         "沙尘暴": "Tempestade de areia",
         "强沙尘暴": "Tempestade de areia intensa"
+      },
+      "Connectors": {
+        "转": " para ",
+        "间": " / ",
+        "到": " a ",
+        "伴有": " com ",
+        "夹": " com "
       }
     },
     "WeiboHot": {

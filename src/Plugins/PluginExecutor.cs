@@ -651,15 +651,12 @@ namespace LiteMonitor.src.Plugins
 
                 // 3. Unit Injection
                 string unitPattern = PluginLocalization.GetOutputUnit(tmpl, output);
-                if (!string.IsNullOrEmpty(unitPattern))
+                string resolvedUnit = string.IsNullOrEmpty(unitPattern)
+                    ? ""
+                    : PluginProcessor.ResolveTemplate(unitPattern, inputs);
+                if (InfoService.Instance.GetValue(keys.InjectUnitKey) != resolvedUnit)
                 {
-                    string resolvedUnit = PluginProcessor.ResolveTemplate(unitPattern, inputs);
-                    string currentUnit = InfoService.Instance.GetValue(keys.InjectUnitKey);
-
-                    if (resolvedUnit != currentUnit)
-                    {
-                        InfoService.Instance.InjectValue(keys.InjectUnitKey, resolvedUnit);
-                    }
+                    InfoService.Instance.InjectValue(keys.InjectUnitKey, resolvedUnit);
                 }
 
                 // 4. Dynamic Label Logic

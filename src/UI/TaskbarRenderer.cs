@@ -12,6 +12,11 @@ namespace LiteMonitor
         
         // 字体缓存 - 直接初始化，避免每次渲染都创建字体
         private static Font? _cachedFont = null;
+        private static int _cachedFontGen = -1;
+        private static bool _hasFontSpec = false;
+        private static string _fontFamily = Settings.DEFAULT_TB_FONT;
+        private static float _fontSize = Settings.DEFAULT_TB_SIZE_BOLD;
+        private static bool _fontBold = true;
 
         // 浅色主题
         private static readonly Color LABEL_LIGHT = Color.FromArgb(20, 20, 20);
@@ -37,7 +42,12 @@ namespace LiteMonitor
 
             // UIUtils.GetFont caches shared Font instances in UIUtils._fontCache (disposed on theme reload).
             // Never dispose _cachedFont here, or shared references in UIUtils / HorizontalLayout become invalid.
+            _fontFamily = s.Font;
+            _fontSize = s.Size;
+            _fontBold = s.Bold;
+            _hasFontSpec = true;
             _cachedFont = UIUtils.GetFont(s.Font, s.Size, s.Bold);
+            _cachedFontGen = UIUtils.CacheGeneration;
 
             // 颜色依然允许自定义
             _useCustom = cfg.TaskbarCustomStyle;
@@ -55,14 +65,28 @@ namespace LiteMonitor
             }
         }
 
+        private static Font EnsureCachedFont()
+        {
+            int cacheGen = UIUtils.CacheGeneration;
+            if (_cachedFont == null || _cachedFontGen != cacheGen)
+            {
+                if (!_hasFontSpec)
+                {
+                    ReloadStyle(Settings.Load());
+                }
+                else
+                {
+                    _cachedFont = UIUtils.GetFont(_fontFamily, _fontSize, _fontBold);
+                    _cachedFontGen = UIUtils.CacheGeneration;
+                }
+            }
+            return _cachedFont!;
+        }
+
         public static void Render(Graphics g, List<Column> cols, bool light) // <--- 新的
         {
-            // [防空策略] 万一还没人调用 ReloadStyle，就自己兜底初始化一次
-            if (_cachedFont == null)
-            {
-                // 兜底：读磁盘配置（仅第一次）
-                ReloadStyle(Settings.Load());
-            }
+            // [防空策略] 万一还没人调用 ReloadStyle 或 ClearBrushCache 清理了字体缓存，自动刷新
+            EnsureCachedFont();
 
             // 使用传入的 light 参数，避免每次都查询系统主题瓠
             //bool light = IsSystemLight();
@@ -103,7 +127,7 @@ namespace LiteMonitor
             string value = item.GetFormattedText(true);
 
             // 直接使用缓存的字体，不再 new Font
-            Font font = _cachedFont!;
+            Font font = EnsureCachedFont();
 
             Color labelColor, valueColor;
 

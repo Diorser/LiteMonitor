@@ -42,6 +42,7 @@ namespace LiteMonitor.src.UI.Helpers
         private Pen? _borderPen;
         private Pen? _sepPen;
         private Font? _cachedSmallFont;
+        private int _cachedSmallFontGen = -1;
 
         public LiteTooltipForm()
         {
@@ -87,6 +88,7 @@ namespace LiteMonitor.src.UI.Helpers
                 _separatorColor = _borderColor;
                 _labelColor = ThemeManager.ParseColor(_theme.Color.TextPrimary);
                 _cachedSmallFont = UIUtils.GetFont(_theme.FontItem.FontFamily.Name, Math.Max(8f, _theme.FontItem.Size - 0.5f), _isBold);
+                _cachedSmallFontGen = UIUtils.CacheGeneration;
             }
 
             SyncGdiResources();
@@ -265,6 +267,7 @@ namespace LiteMonitor.src.UI.Helpers
                 _sepPen?.Dispose();
                 _sepPen = null;
                 _cachedSmallFont = null; // Owned by UIUtils._fontCache
+                _cachedSmallFontGen = -1;
             }
             base.Dispose(disposing);
         }
@@ -296,7 +299,13 @@ namespace LiteMonitor.src.UI.Helpers
 
             Color labelColor = _labelColor;
             var penSep = _sepPen!;
-            var smallFont = _cachedSmallFont ?? UIUtils.GetFont(_theme.FontItem.FontFamily.Name, Math.Max(8f, _theme.FontItem.Size - 0.5f), _isBold);
+            int cacheGen = UIUtils.CacheGeneration;
+            if (_cachedSmallFont == null || _cachedSmallFontGen != cacheGen)
+            {
+                _cachedSmallFont = UIUtils.GetFont(_theme.FontItem.FontFamily.Name, Math.Max(8f, _theme.FontItem.Size - 0.5f), _isBold);
+                _cachedSmallFontGen = cacheGen;
+            }
+            var smallFont = _cachedSmallFont;
 
             for (int i = 0; i < _groups.Count; i++)
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.Threading;
 
 namespace LiteMonitor.src.Core
 {
@@ -95,6 +96,7 @@ namespace LiteMonitor.src.Core
         private static long _penCacheMisses;
         private static long _fontCacheHits;
         private static long _fontCacheMisses;
+        private static int _cacheGeneration;
 
         public static long BrushCacheHits => _brushCacheHits;
         public static long BrushCacheMisses => _brushCacheMisses;
@@ -102,6 +104,7 @@ namespace LiteMonitor.src.Core
         public static long PenCacheMisses => _penCacheMisses;
         public static long FontCacheHits => _fontCacheHits;
         public static long FontCacheMisses => _fontCacheMisses;
+        public static int CacheGeneration => Volatile.Read(ref _cacheGeneration);
 
         [ThreadStatic]
         private static GraphicsPath? t_scratchPath;
@@ -221,6 +224,8 @@ namespace LiteMonitor.src.Core
 
                 foreach (var f in _fontCache.Values) f.Dispose();
                 _fontCache.Clear();
+
+                Interlocked.Increment(ref _cacheGeneration);
             }
 
             if (t_scratchPath != null)
