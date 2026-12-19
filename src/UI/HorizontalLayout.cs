@@ -167,32 +167,16 @@ namespace LiteMonitor
                 string valText = item.TextValue ?? item.GetFormattedText(true);
                 if (string.IsNullOrEmpty(valText)) return 0;
 
-                Font valFont;
-                bool disposeFont = false;
+                Font valFont = (_mode == LayoutMode.Taskbar)
+                    ? UIUtils.GetFont(s.Font, s.Size, s.Bold)
+                    : _t.FontItem;
 
-                if (_mode == LayoutMode.Taskbar)
-                {
-                    valFont = new Font(s.Font, s.Size, s.Bold ? FontStyle.Bold : FontStyle.Regular);
-                    disposeFont = true;
-                }
-                else
-                {
-                    valFont = _t.FontItem;
-                }
+                int w = TextRenderer.MeasureText(g, valText, valFont,
+                    new Size(int.MaxValue, int.MaxValue),
+                    TextFormatFlags.NoPadding).Width;
 
-                try
-                {
-                    int w = TextRenderer.MeasureText(g, valText, valFont,
-                        new Size(int.MaxValue, int.MaxValue),
-                        TextFormatFlags.NoPadding).Width;
-                    
-                    // 纯文本项建议稍微加一点点左右 padding，防止紧贴
-                    return w + 4;
-                }
-                finally
-                {
-                    if (disposeFont) valFont.Dispose();
-                }
+                // 纯文本项建议稍微加一点点左右 padding，防止紧贴
+                return w + 4;
             }
             else
             {
@@ -200,14 +184,12 @@ namespace LiteMonitor
                 // 1. Label
                 string label = item.ShortLabel;
                 Font labelFont, valueFont;
-                bool disposeFont = false;
 
                 if (_mode == LayoutMode.Taskbar)
                 {
-                    var fs = s.Bold ? FontStyle.Bold : FontStyle.Regular;
-                    var f = new Font(s.Font, s.Size, fs);
-                    labelFont = f; valueFont = f;
-                    disposeFont = true;
+                    var f = UIUtils.GetFont(s.Font, s.Size, s.Bold);
+                    labelFont = f;
+                    valueFont = f;
                 }
                 else
                 {
@@ -215,34 +197,23 @@ namespace LiteMonitor
                     valueFont = _t.FontValue;
                 }
 
-                try
-                {
-                    int wLabel = TextRenderer.MeasureText(g, label, labelFont,
-                        new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width;
+                int wLabel = TextRenderer.MeasureText(g, label, labelFont,
+                    new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width;
 
-                    // 2. Value (使用样本值估算 或 真实值)
-                    string sample = GenerateSampleText(item);
+                // 2. Value (使用样本值估算 或 真实值)
+                string sample = GenerateSampleText(item);
 
-                    int wValue = TextRenderer.MeasureText(g, sample, valueFont,
-                        new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width;
+                int wValue = TextRenderer.MeasureText(g, sample, valueFont,
+                    new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width;
 
-                    // 3. Padding
-                    int paddingX;
-                    if (_mode == LayoutMode.Taskbar || _settings.HorizontalFollowsTaskbar)
-                        paddingX = (int)Math.Round(s.Inner * dpi);
-                    else
-                        paddingX = (int)Math.Round(_settings.HorizontalInnerSpacing * dpi);
+                // 3. Padding
+                int paddingX;
+                if (_mode == LayoutMode.Taskbar || _settings.HorizontalFollowsTaskbar)
+                    paddingX = (int)Math.Round(s.Inner * dpi);
+                else
+                    paddingX = (int)Math.Round(_settings.HorizontalInnerSpacing * dpi);
 
-                    return wLabel + wValue + paddingX;
-                }
-                finally
-                {
-                    if (disposeFont)
-                    {
-                        labelFont.Dispose();
-                        // valueFont is same reference as labelFont in Taskbar mode
-                    }
-                }
+                return wLabel + wValue + paddingX;
             }
         }
 
@@ -274,7 +245,7 @@ namespace LiteMonitor
 
             // 3. 拼接并生成样本 (将所有数字替换为 '0')
             // [Optimization] 使用 string.Create 避免中间数组分配 (Net 8.0+)
-            bool appendUnit = !string.IsNullOrEmpty(unit) && !val.EndsWith(unit);
+            bool appendUnit = !string.IsNullOrEmpty(unit) && !val.EndsWith(unit, StringComparison.Ordinal);
             int totalLen = val.Length + (appendUnit ? unit.Length : 0);
             
             return string.Create(totalLen, (val, unit, appendUnit), (span, state) =>
@@ -300,30 +271,44 @@ namespace LiteMonitor
         }
 
         // [通用方案] 获取当前布局的签名是否变化 (用于检测是否需要重绘)
-        public string GetLayoutSignature(List<Column> cols)
+        public int GetLayoutSignatureHash(List<Column> cols)
         {
-            if (cols == null || cols.Count == 0) return "";
-            
+            if (cols == null || cols.Count == 0) return 0;
+
             unchecked
             {
                 int hash = 17;
-                foreach (var col in cols)
+                for (int i = 0; i < cols.Count; i++)
                 {
-                    // 直接计算 Top 和 Bottom 的特征哈希，不再生成中间样本字符串
-                    void AddItemToHash(MetricItem? item)
-                    {
-                        if (item == null) return;
-                        string text = item.TextValue ?? item.GetFormattedText(true);
-                        hash = hash * 31 + text.Length;
-                        // 关键：数字位宽一致，所以只对非数字字符（单位、小数点）做哈希
-                        foreach (char c in text) if (!char.IsDigit(c)) hash = (hash << 5) - hash + c;
-                    }
-
-                    AddItemToHash(col.Top);
-                    AddItemToHash(col.Bottom);
+                    var col = cols[i];
+                    hash = AddItemToHash(hash, col.Top);
+                    hash = AddItemToHash(hash, col.Bottom);
                 }
-                return hash.ToString();
+                return hash;
             }
+        }
+
+        private static int AddItemToHash(int hash, MetricItem? item)
+        {
+            if (item == null) return hash;
+            string text = item.TextValue ?? item.GetFormattedText(true);
+            unchecked
+            {
+                hash = hash * 31 + text.Length;
+                // 关键：数字位宽一致，所以只对非数字字符（单位、小数点）做哈希
+                for (int i = 0; i < text.Length; i++)
+                {
+                    char c = text[i];
+                    if (!char.IsDigit(c)) hash = (hash << 5) - hash + c;
+                }
+            }
+            return hash;
+        }
+
+        public string GetLayoutSignature(List<Column> cols)
+        {
+            if (cols == null || cols.Count == 0) return "";
+            return GetLayoutSignatureHash(cols).ToString();
         }
     }
 

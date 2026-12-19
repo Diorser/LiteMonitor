@@ -428,45 +428,73 @@ namespace LiteMonitor.src.SystemServices
 
         private (bool ForceAll, bool NeedCpu, bool NeedGpu, bool NeedMem, bool NeedNet, bool NeedDisk, bool NeedBat, bool NeedMobo, double TimeDelta) CheckUpdateRequirements()
         {
-            // === [优化开始] 精细化判断更新需求 ===
-        
-            // 1. 获取计数器状态
-            bool useCounter = _cfg.UseWinPerCounters && _perfCounterManager.IsInitialized;
-            
-            // ★★★ [优化] 全量更新判断 ★★★
-            // 如果开启了 WebServer，则需要强制更新所有硬件，因为网页端可能会查看主界面未开启的项目
+            // === [优化开始] 单遍无分配判断更新需求 ===
             bool forceAll = _cfg.WebServerEnabled;
+            if (forceAll)
+            {
+                return (true, true, true, true, true, true, true, true, 0);
+            }
 
-            // 2. CPU: 总是需要 (因为 LHM 要读温度)
-            bool needCpu = forceAll || _cfg.IsAnyEnabled("CPU");
-            
-            // 3. 显卡: 总是需要
-            bool needGpu = forceAll || _cfg.IsAnyEnabled("GPU");
-            
-            // 4. ★★★ [优化 1] 内存: 如果走了计数器，就不需要 LHM 轮询了 ★★★
-            bool needMem = forceAll || (_cfg.IsAnyEnabled("MEM") && !useCounter);
-            
-            // 5. 网络: 保持不变
-            bool needNet = forceAll || _cfg.IsAnyEnabled("NET") || _cfg.IsAnyEnabled("DATA");
-            
-            // 7. 电池: 只有在开启时才更新
-            bool needBat = forceAll || _cfg.IsAnyEnabled("BAT");
+            bool useCounter = _cfg.UseWinPerCounters && _perfCounterManager.IsInitialized;
+            bool needCpu = false;
+            bool needGpu = false;
+            bool needMem = false;
+            bool needNet = false;
+            bool needBat = false;
+            bool needDiskSpeed = false;
+            bool needDiskTemp = false;
+            bool needMobo = false;
 
-            // 6. ★★★ [优化 2] 磁盘: 智能判断 ★★★
-            // 只有当 (没开计数器 OR 指定了特定盘 OR 需要看温度) 时，才需要 LHM 介入
-            bool needDiskTemp = _cfg.IsAnyEnabled("DISK.Temp");
+            var items = _cfg.MonitorItems;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (!item.VisibleInPanel && !item.VisibleInTaskbar) continue;
+
+                string key = item.Key;
+                if (key.StartsWith("CPU", StringComparison.OrdinalIgnoreCase))
+                {
+                    needCpu = true;
+                    if (key.StartsWith("CPU.Fan", StringComparison.OrdinalIgnoreCase) ||
+                        key.StartsWith("CPU.Pump", StringComparison.OrdinalIgnoreCase))
+                    {
+                        needMobo = true;
+                    }
+                }
+                else if (key.StartsWith("GPU", StringComparison.OrdinalIgnoreCase))
+                {
+                    needGpu = true;
+                }
+                else if (key.StartsWith("MEM", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!useCounter) needMem = true;
+                }
+                else if (key.StartsWith("NET", StringComparison.OrdinalIgnoreCase) ||
+                         key.StartsWith("DATA", StringComparison.OrdinalIgnoreCase))
+                {
+                    needNet = true;
+                }
+                else if (key.StartsWith("BAT", StringComparison.OrdinalIgnoreCase))
+                {
+                    needBat = true;
+                }
+                else if (key.StartsWith("DISK", StringComparison.OrdinalIgnoreCase))
+                {
+                    needDiskSpeed = true;
+                    if (key.StartsWith("DISK.Temp", StringComparison.OrdinalIgnoreCase))
+                        needDiskTemp = true;
+                }
+                else if (key.StartsWith("MOBO", StringComparison.OrdinalIgnoreCase) ||
+                         key.StartsWith("CASE.Fan", StringComparison.OrdinalIgnoreCase))
+                {
+                    needMobo = true;
+                }
+            }
+
             bool hasSpecificDisk = !string.IsNullOrEmpty(_cfg.PreferredDisk);
-            bool needDiskSpeed = _cfg.IsAnyEnabled("DISK") && (!useCounter || hasSpecificDisk);
-            bool needDisk = forceAll || needDiskSpeed || needDiskTemp;
+            bool needDisk = (needDiskSpeed && (!useCounter || hasSpecificDisk)) || needDiskTemp;
 
-            // 判断主板更新需求
-            bool needMobo = forceAll ||
-                _cfg.IsAnyEnabled("MOBO") ||
-                _cfg.IsAnyEnabled("CPU.Fan") ||
-                _cfg.IsAnyEnabled("CPU.Pump") ||
-                _cfg.IsAnyEnabled("CASE.Fan");
-            
-            return (forceAll, needCpu, needGpu, needMem, needNet, needDisk, needBat, needMobo, 0);
+            return (false, needCpu, needGpu, needMem, needNet, needDisk, needBat, needMobo, 0);
         }
 
         private void ReloadComputerSafe()
@@ -584,15 +612,30 @@ namespace LiteMonitor.src.SystemServices
             return ReferenceEquals(hw, activeGpu) || _sensorMap.IsMappedGpuSensorHardware(hw);
         }
 
+        private bool HasEnabledPrefix(string prefix)
+        {
+            var items = _cfg.MonitorItems;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var x = items[i];
+                if ((x.VisibleInPanel || x.VisibleInTaskbar) &&
+                    x.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private bool ShouldRepairGpuSensorMap()
         {
-            if (_gpuMapRepairAttempted || !_cfg.IsAnyEnabled("GPU")) return false;
+            if (_gpuMapRepairAttempted || !HasEnabledPrefix("GPU")) return false;
 
             if (IsEnabledGpuSensorMissing("GPU.Load")) return true;
             if (IsEnabledGpuSensorMissing("GPU.Temp")) return true;
             if (IsEnabledGpuSensorMissing("GPU.Fan")) return true;
 
-            if (_cfg.IsAnyEnabled("GPU.VRAM") &&
+            if (HasEnabledPrefix("GPU.VRAM") &&
                 !HasMappedSensor("GPU.VRAM.Used") &&
                 !HasMappedSensor("GPU.VRAM.Total") &&
                 !HasMappedSensor("GPU.VRAM.Load"))
@@ -605,7 +648,7 @@ namespace LiteMonitor.src.SystemServices
 
         private bool IsEnabledGpuSensorMissing(string key)
         {
-            return _cfg.IsAnyEnabled(key) && !HasMappedSensor(key);
+            return HasEnabledPrefix(key) && !HasMappedSensor(key);
         }
 
         private bool HasMappedSensor(string key)

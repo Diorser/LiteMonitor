@@ -16,14 +16,14 @@ namespace LiteMonitor
         {
             int panelHeight = (int)g.VisibleClipBounds.Height;
 
-            using (var bg = new SolidBrush(ThemeManager.ParseColor(t.Color.Background)))
-                g.FillRectangle(bg, new Rectangle(0, 0, panelWidth, panelHeight));
+            g.FillRectangle(UIUtils.GetBrush(t.Color.Background), new Rectangle(0, 0, panelWidth, panelHeight));
 
+            Color textPrimaryColor = ThemeManager.ParseColor(t.Color.TextPrimary);
             foreach (var col in cols)
-                DrawColumn(g, col, t);
+                DrawColumn(g, col, t, textPrimaryColor);
         }
 
-        private static void DrawColumn(Graphics g, Column col, Theme t)
+        private static void DrawColumn(Graphics g, Column col, Theme t, Color textPrimaryColor)
         {
             if (col.Bounds == Rectangle.Empty) return;
 
@@ -33,17 +33,17 @@ namespace LiteMonitor
             // 1. 绘制 Top
             if (col.BoundsTop != Rectangle.Empty && col.Top != null)
             {
-                DrawItem(g, col.Top, col.BoundsTop, t);
+                DrawItem(g, col.Top, col.BoundsTop, t, textPrimaryColor);
             }
 
             // 2. 绘制 Bottom
             if (col.BoundsBottom != Rectangle.Empty && col.Bottom != null)
             {
-                DrawItem(g, col.Bottom, col.BoundsBottom, t);
+                DrawItem(g, col.Bottom, col.BoundsBottom, t, textPrimaryColor);
             }
         }
 
-        private static void DrawItem(Graphics g, MetricItem it, Rectangle rc, Theme t)
+        private static void DrawItem(Graphics g, MetricItem it, Rectangle rc, Theme t, Color textPrimaryColor)
         {
             // 使用 MetricItem 统一格式化 (横屏模式=true)
             string value = it.GetFormattedText(true);
@@ -79,7 +79,7 @@ namespace LiteMonitor
                 label,
                 t.FontItem,
                 rc,
-                ThemeManager.ParseColor(t.Color.TextPrimary),
+                textPrimaryColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding
             );
 

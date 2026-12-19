@@ -32,9 +32,16 @@ namespace LiteMonitor.src.UI.Helpers
         private bool _isBold = false;
 
         // 样式配置
-        private Color _bgColor = Color.FromArgb(43, 45, 49); 
+        private Color _bgColor = Color.FromArgb(43, 45, 49);
         private Color _borderColor = Color.FromArgb(60, 60, 60);
         private Color _separatorColor = Color.FromArgb(80, 80, 80);
+        private Color _labelColor = Color.White;
+
+        // 缓存 GDI+ 资源，避免每次 OnPaint 分配
+        private SolidBrush? _bgBrush;
+        private Pen? _borderPen;
+        private Pen? _sepPen;
+        private Font? _cachedSmallFont;
 
         public LiteTooltipForm()
         {
@@ -60,7 +67,9 @@ namespace LiteMonitor.src.UI.Helpers
             _theme = theme;
             _scale = scale;
             _isBold = isBold;
-            this.Opacity = Math.Clamp(opacity, 0.1, 1.0);
+            double clampedOpacity = Math.Clamp(opacity, 0.1, 1.0);
+            if (Math.Abs(this.Opacity - clampedOpacity) > 0.001)
+                this.Opacity = clampedOpacity;
 
             // 同步主题颜色
             if (_theme != null)
@@ -75,9 +84,12 @@ namespace LiteMonitor.src.UI.Helpers
 
                 // 边框色可以用 BarBackground 或自定义稍微亮一点的
                 _borderColor = ThemeManager.ParseColor(_theme.Color.BarBackground);
-                _separatorColor = ThemeManager.ParseColor(_theme.Color.BarBackground);
+                _separatorColor = _borderColor;
+                _labelColor = ThemeManager.ParseColor(_theme.Color.TextPrimary);
+                _cachedSmallFont = UIUtils.GetFont(_theme.FontItem.FontFamily.Name, Math.Max(8f, _theme.FontItem.Size - 0.5f), _isBold);
             }
 
+            SyncGdiResources();
             CalculateLayout(fixedWidth);
             
             // 优化：仅当内容变化且当前可见时才触发重绘
@@ -122,8 +134,10 @@ namespace LiteMonitor.src.UI.Helpers
             int groupGap = S(GROUP_GAP);
             int rowHeight = S(ROW_HEIGHT);
 
-            // 优化：预先计算总行数，避免循环累加
-            int totalLines = _groups.Sum(g => g.Items.Count);
+            // 优化：预先计算总行数，避免循环累加和 LINQ 委托开销
+            int totalLines = 0;
+            for (int i = 0; i < _groups.Count; i++)
+                totalLines += _groups[i].Items.Count;
             int totalGaps = Math.Max(0, _groups.Count - 1);
             
             // 总高度 = 上下Padding + (行数 * 行高) + (间隔数 * (间隔高度 * 2 + 1))
@@ -221,6 +235,40 @@ namespace LiteMonitor.src.UI.Helpers
             }
         }
 
+        private void SyncGdiResources()
+        {
+            if (_bgBrush == null || _bgBrush.Color != _bgColor)
+            {
+                _bgBrush?.Dispose();
+                _bgBrush = new SolidBrush(_bgColor);
+            }
+            if (_borderPen == null || _borderPen.Color != _borderColor)
+            {
+                _borderPen?.Dispose();
+                _borderPen = new Pen(_borderColor);
+            }
+            if (_sepPen == null || _sepPen.Color != _separatorColor)
+            {
+                _sepPen?.Dispose();
+                _sepPen = new Pen(_separatorColor);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _bgBrush?.Dispose();
+                _bgBrush = null;
+                _borderPen?.Dispose();
+                _borderPen = null;
+                _sepPen?.Dispose();
+                _sepPen = null;
+                _cachedSmallFont = null; // Owned by UIUtils._fontCache
+            }
+            base.Dispose(disposing);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             // 极速绘制模式
@@ -228,21 +276,13 @@ namespace LiteMonitor.src.UI.Helpers
             g.PixelOffsetMode = PixelOffsetMode.None; // 锐利线条
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit; // 清晰文字
 
+            SyncGdiResources();
+
             // 1. 背景
-            using (var b = new SolidBrush(_bgColor))
-            {
-                g.FillRectangle(b, ClientRectangle);
-            }
+            g.FillRectangle(_bgBrush!, ClientRectangle);
 
             // 2. 边框
-            // 优化：重用 Pen (虽然 Pen 创建开销很小，但为了极致性能)
-            // 实际上 .NET 的 Pen(Color) 构造函数已经很轻量。
-            // 重点是：减少 CreateGraphics 调用（我们用的是 e.Graphics，很好）。
-            
-            using (var p = new Pen(_borderColor))
-            {
-                g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
-            }
+            g.DrawRectangle(_borderPen!, 0, 0, Width - 1, Height - 1);
 
             if (_groups == null || _theme == null) return;
 
@@ -253,13 +293,10 @@ namespace LiteMonitor.src.UI.Helpers
             int groupGap = S(GROUP_GAP);
 
             int currentY = paddingY;
-            
-            // 准备资源
-            Color labelColor = ThemeManager.ParseColor(_theme.Color.TextPrimary);
-            using var penSep = new Pen(_separatorColor);
 
-            // 优化：提前获取字体，避免在循环中重复查找 (GetFont 内部虽然有字典缓存，但仍有哈希查找开销)
-            var smallFont = UIUtils.GetFont(_theme.FontItem.FontFamily.Name, Math.Max(8f, _theme.FontItem.Size - 0.5f), _isBold);
+            Color labelColor = _labelColor;
+            var penSep = _sepPen!;
+            var smallFont = _cachedSmallFont ?? UIUtils.GetFont(_theme.FontItem.FontFamily.Name, Math.Max(8f, _theme.FontItem.Size - 0.5f), _isBold);
 
             for (int i = 0; i < _groups.Count; i++)
             {

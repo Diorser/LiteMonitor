@@ -19,13 +19,15 @@ namespace LiteMonitor
         private UILayout _layout;
         private bool _layoutDirty = true;
         private bool _dragging = false;
-        private string _lastLayoutSignature = "";
+        private bool _isTooltipHovering = false;
+        private int _lastLayoutSigHash = 0;
 
         private List<GroupLayoutInfo> _groups = new();
         private List<Column> _hxColsHorizontal = new();
         private List<Column> _hxColsTaskbar = new();
         private HorizontalLayout? _hxLayout;
         private Dictionary<string, DateTime> _overheatStartTimes = new Dictionary<string, DateTime>();
+        private Func<string, float?>? _historyValueReader;
         public MainForm MainForm => (MainForm)_form;
         
         // 辅助判断当前渲染状态是否为横屏 (用于 AppActions 判断是否切换了模式)
@@ -36,11 +38,27 @@ namespace LiteMonitor
         public List<Column> GetTaskbarColumns() => _hxColsTaskbar;
         public List<GroupLayoutInfo> GetMainGroups() => _groups;
 
+        public void SetTooltipHovering(bool hovering) => _isTooltipHovering = hovering;
+
+        public void SyncMainGroupsNow()
+        {
+            bool snap = _cfg.HideMainForm || _cfg.HorizontalMode;
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                var items = _groups[i].Items;
+                for (int j = 0; j < items.Count; j++)
+                {
+                    UpdateMetricItem(items[j], snap);
+                }
+            }
+        }
+
         public UIController(Settings cfg, Form form)
         {
             _cfg = cfg;
             _form = form;
             _mon = new HardwareMonitor(cfg);
+            _historyValueReader = key => _mon.Get(key);
 
             _layout = new UILayout(ThemeManager.Current);
 
@@ -99,6 +117,7 @@ namespace LiteMonitor
 
             _layout = new UILayout(t);
             _hxLayout = null;
+            _lastLayoutSigHash = 0;
 
             if (!retainData)
             {
@@ -176,6 +195,81 @@ namespace LiteMonitor
 
         private bool _busy = false;
 
+        private void UpdateMetricItem(MetricItem? it, bool snapSmooth = false)
+        {
+            if (it == null) return;
+
+            if (it.DashSubKey != null)
+            {
+                it.TextValue = InfoService.Instance.GetValue(it.DashSubKey);
+            }
+            else
+            {
+                float? val = _mon.Get(it.Key);
+                it.Value = val;
+                if (snapSmooth && val.HasValue)
+                    it.DisplayValue = val.Value;
+                else
+                    it.TickSmooth(_cfg.AnimationSpeed);
+            }
+        }
+
+        private void UpdateColumn(Column col)
+        {
+            UpdateMetricItem(col.Top);
+            UpdateMetricItem(col.Bottom);
+        }
+
+        private void ProcessTickUiAndBackground()
+        {
+            // ① 更新竖屏 items：当主窗口隐藏或处于横条模式且未悬停任务栏详情时跳过遍历与平滑
+            if ((!_cfg.HideMainForm && !_cfg.HorizontalMode) || _isTooltipHovering)
+            {
+                for (int i = 0; i < _groups.Count; i++)
+                {
+                    var items = _groups[i].Items;
+                    for (int j = 0; j < items.Count; j++)
+                        UpdateMetricItem(items[j]);
+                }
+            }
+
+            // ② 更新横版 / 任务栏（仅更新已启用的集合）
+            if (_cfg.HorizontalMode)
+            {
+                for (int i = 0; i < _hxColsHorizontal.Count; i++)
+                    UpdateColumn(_hxColsHorizontal[i]);
+            }
+
+            if (_cfg.ShowTaskbar)
+            {
+                for (int i = 0; i < _hxColsTaskbar.Count; i++)
+                    UpdateColumn(_hxColsTaskbar[i]);
+            }
+
+            if (HardwareHistoryLogger.ShouldSampleNow())
+            {
+                _historyValueReader ??= key => _mon.Get(key);
+                HardwareHistoryLogger.RecordSnapshot(_cfg, _historyValueReader);
+            }
+
+            CheckTemperatureAlert();
+
+            // 驱动 DashboardService 更新
+            InfoService.Instance.Update();
+
+            // [优化] 在数据更新后检查布局签名 (每秒一次)
+            // 只有当充电状态等导致样本变化时，才标记 Dirty
+            if (_cfg.HorizontalMode && _hxLayout != null)
+            {
+                int currentLayoutSigHash = _hxLayout.GetLayoutSignatureHash(_hxColsHorizontal);
+                if (currentLayoutSigHash != _lastLayoutSigHash)
+                {
+                    _lastLayoutSigHash = currentLayoutSigHash;
+                    _layoutDirty = true;
+                }
+            }
+        }
+
         private async void Tick()
         {
             if (_dragging || _busy) return;
@@ -185,71 +279,12 @@ namespace LiteMonitor
             {
                 await Task.Run(() => _mon.UpdateAll());
 
-                // ① 更新竖屏 items
-                foreach (var g in _groups)
-                    foreach (var it in g.Items)
-                    {
-                        // [新增] Dashboard 实时更新
-                        if (it.Key.StartsWith("DASH."))
-                        {
-                             string dashKey = it.Key.Substring(5);
-                             string val = InfoService.Instance.GetValue(dashKey);
-                             it.TextValue = val;
-                        }
-                        else
-                        {
-                            it.Value = _mon.Get(it.Key);
-                            it.TickSmooth(_cfg.AnimationSpeed);
-                        }
-                    }
+                ProcessTickUiAndBackground();
 
-                // ② 更新横版 / 任务栏 (清理了冗余代码)
-                void UpdateCol(Column col)
+                if (!_cfg.HideMainForm || _form.Visible)
                 {
-                    void UpdateItem(MetricItem it) 
-                    {
-                        if (it == null) return;
-                        
-                        // [新增] Dashboard 实时更新 (横版/任务栏)
-                        if (it.Key.StartsWith("DASH."))
-                        {
-                             string dashKey = it.Key.Substring(5);
-                             string val = InfoService.Instance.GetValue(dashKey);
-                             it.TextValue = val;
-                        }
-                        else 
-                        {
-                            it.Value = _mon.Get(it.Key);
-                            it.TickSmooth(_cfg.AnimationSpeed);
-                        }
-                    }
-                    UpdateItem(col.Top);
-                    UpdateItem(col.Bottom);
+                    _form.Invalidate();
                 }
-                
-                foreach (var col in _hxColsHorizontal) UpdateCol(col);
-                foreach (var col in _hxColsTaskbar) UpdateCol(col);
-
-                HardwareHistoryLogger.RecordSnapshot(_cfg, key => _mon.Get(key));
- 
-                CheckTemperatureAlert();
-
-                // 驱动 DashboardService 更新
-                InfoService.Instance.Update();
-
-                // [优化] 在数据更新后检查布局签名 (每秒一次)
-                // 只有当充电状态等导致样本变化时，才标记 Dirty
-                if (_cfg.HorizontalMode && _hxLayout != null)
-                {
-                    string currentLayoutSig = _hxLayout.GetLayoutSignature(_hxColsHorizontal);
-                    if (currentLayoutSig != _lastLayoutSignature)
-                    {
-                        _lastLayoutSignature = currentLayoutSig;
-                        _layoutDirty = true;
-                    }
-                }
-
-                _form.Invalidate();   
             }
             finally
             {
@@ -453,55 +488,63 @@ namespace LiteMonitor
         
         private void CheckTemperatureAlert()
         {
-            if (!_cfg.AlertTempEnabled) 
+            if (!_cfg.AlertTempEnabled)
             {
-                _overheatStartTimes.Clear();
+                if (_overheatStartTimes.Count > 0) _overheatStartTimes.Clear();
                 return;
             }
 
-            if ((DateTime.Now - _cfg.LastAlertTime).TotalMinutes < 3) return;
+            DateTime now = DateTime.Now;
+            if ((now - _cfg.LastAlertTime).TotalMinutes < 3) return;
 
-            int globalThreshold = _cfg.AlertTempThreshold; 
-            int diskThreshold = Math.Min(globalThreshold - 20, 60); 
+            int globalThreshold = _cfg.AlertTempThreshold;
+            int diskThreshold = Math.Min(globalThreshold - 20, 60);
 
-            List<string> alertLines = new List<string>();
-            string alertTitle = LanguageManager.T("Menu.AlertTemp"); 
+            List<string>? alertLines = null;
+            string? alertTitle = null;
 
-            void Check(string key, float? val, int threshold, string label, string msgSuffix = "")
+            void Check(string key, float? val, int threshold, string shortKey, bool appendThreshold)
             {
                 if (val.HasValue && val.Value >= threshold)
                 {
-                    if (!_overheatStartTimes.ContainsKey(key))
-                        _overheatStartTimes[key] = DateTime.Now;
-                    
-                    if ((DateTime.Now - _overheatStartTimes[key]).TotalSeconds >= 5)
+                    if (!_overheatStartTimes.TryGetValue(key, out var startTime))
                     {
+                        _overheatStartTimes[key] = now;
+                        return;
+                    }
+
+                    if ((now - startTime).TotalSeconds >= 5)
+                    {
+                        alertLines ??= new List<string>(4);
+                        alertTitle ??= LanguageManager.T("Menu.AlertTemp");
+                        string label = LanguageManager.T(shortKey);
+                        string msgSuffix = appendThreshold ? $" (>{threshold}°C)" : "";
                         alertLines.Add($"{label} {alertTitle}: 🔥{val:F0}°C{msgSuffix}");
                     }
                 }
                 else
                 {
-                    if (_overheatStartTimes.ContainsKey(key))
+                    if (_overheatStartTimes.Count > 0)
                         _overheatStartTimes.Remove(key);
                 }
             }
 
-            Check("CPU.Temp", _mon.Get("CPU.Temp"), globalThreshold, LanguageManager.T("Short.CPU.Temp"));
-            Check("GPU.Temp", _mon.Get("GPU.Temp"), globalThreshold, LanguageManager.T("Short.GPU.Temp"));
-            Check("MOBO.Temp", _mon.Get("MOBO.Temp"), globalThreshold, LanguageManager.T("Short.MOBO.Temp"));
-            Check("DISK.Temp", _mon.Get("DISK.Temp"), diskThreshold, LanguageManager.T("Short.DISK.Temp"), $" (>{diskThreshold}°C)");
+            Check("CPU.Temp", _mon.Get("CPU.Temp"), globalThreshold, "Short.CPU.Temp", false);
+            Check("GPU.Temp", _mon.Get("GPU.Temp"), globalThreshold, "Short.GPU.Temp", false);
+            Check("MOBO.Temp", _mon.Get("MOBO.Temp"), globalThreshold, "Short.MOBO.Temp", false);
+            Check("DISK.Temp", _mon.Get("DISK.Temp"), diskThreshold, "Short.DISK.Temp", true);
 
-            if (alertLines.Count > 0)
+            if (alertLines != null && alertLines.Count > 0)
             {
-                string thresholdText = (alertLines.Count == 1 && alertLines[0].StartsWith("DISK")) 
-                    ? $"(>{diskThreshold}°C)" 
+                string thresholdText = (alertLines.Count == 1 && alertLines[0].StartsWith("DISK", StringComparison.Ordinal))
+                    ? $"(>{diskThreshold}°C)"
                     : $"(>{globalThreshold}°C)";
 
-                alertTitle += $" {thresholdText}";
+                string fullTitle = $"{alertTitle} {thresholdText}";
                 string bodyText = string.Join("\n", alertLines);
-                
-                ((MainForm)_form).ShowNotification(alertTitle, bodyText, ToolTipIcon.Warning);
-                _cfg.LastAlertTime = DateTime.Now;
+
+                ((MainForm)_form).ShowNotification(fullTitle, bodyText, ToolTipIcon.Warning);
+                _cfg.LastAlertTime = now;
             }
         }
         public void Dispose()

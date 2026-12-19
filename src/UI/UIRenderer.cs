@@ -33,10 +33,16 @@ namespace LiteMonitor
             // 2. 绘制主标题
             DrawMainTitle(g, t);
 
+            // 预解析当前帧主题颜色，避免在每组/每项循环中重复查表与加锁
+            Color groupBgColor = ThemeManager.ParseColor(t.Color.GroupBackground);
+            Color textGroupColor = ThemeManager.ParseColor(t.Color.TextGroup);
+            Color textPrimaryColor = ThemeManager.ParseColor(t.Color.TextPrimary);
+            Color divColor = Color.FromArgb(100, ThemeManager.ParseColor(t.Color.BarBackground));
+
             // 3. 绘制各分组
             foreach (var gr in groups)
             {
-                DrawGroupBackground(g, gr, t);
+                DrawGroupBackground(g, gr, t, groupBgColor, textGroupColor);
                 
                 // 遍历子项绘制 (不再区分 NET/DISK，统一由 Item.Style 决定)
                 for (int i = 0; i < gr.Items.Count; i++)
@@ -45,11 +51,11 @@ namespace LiteMonitor
                     bool isLast = (i == gr.Items.Count - 1);
 
                     if (it.Style == MetricRenderStyle.TwoColumn)
-                        DrawTwoColumnItem(g, it, t);
+                        DrawTwoColumnItem(g, it, t, textPrimaryColor);
                     else if (it.Style == MetricRenderStyle.TextOnly) // [新增]
-                        DrawTextItem(g, it, t, isLast);
+                        DrawTextItem(g, it, t, isLast, textPrimaryColor, divColor);
                     else
-                        DrawStandardItem(g, it, t);
+                        DrawStandardItem(g, it, t, textPrimaryColor);
                 }
             }
         }
@@ -72,12 +78,12 @@ namespace LiteMonitor
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
-        private static void DrawGroupBackground(Graphics g, GroupLayoutInfo gr, Theme t)
+        private static void DrawGroupBackground(Graphics g, GroupLayoutInfo gr, Theme t, Color groupBgColor, Color textGroupColor)
         {
             int gp = t.Layout.GroupPadding;
             
             // 绘制圆角背景
-            UIUtils.FillRoundRect(g, gr.Bounds, t.Layout.GroupRadius, ThemeManager.ParseColor(t.Color.GroupBackground));
+            UIUtils.FillRoundRect(g, gr.Bounds, t.Layout.GroupRadius, groupBgColor);
 
             // 绘制组标题 (CPU, GPU...)
             // ★★★ 优化：直接使用缓存的 gr.Label，不再每帧调用 LanguageManager.T ★★★
@@ -98,14 +104,14 @@ namespace LiteMonitor
                 titleH + extraH);
 
             TextRenderer.DrawText(g, label, t.FontGroup, rectTitle,
-                ThemeManager.ParseColor(t.Color.TextGroup),
+                textGroupColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
         /// <summary>
         /// 绘制标准项 (标签 + 数值 + 进度条)
         /// </summary>
-        private static void DrawStandardItem(Graphics g, MetricItem it, Theme t)
+        private static void DrawStandardItem(Graphics g, MetricItem it, Theme t, Color textPrimaryColor)
         {
             if (it.Bounds == Rectangle.Empty) return;
 
@@ -114,7 +120,7 @@ namespace LiteMonitor
             string label = string.IsNullOrEmpty(it.Label) ? it.Key : it.Label;
 
             TextRenderer.DrawText(g, label, t.FontItem, it.LabelRect,
-                ThemeManager.ParseColor(t.Color.TextPrimary),
+                textPrimaryColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
             // Value (右对齐)  传入 false 表示竖屏/普通模式
@@ -134,7 +140,7 @@ namespace LiteMonitor
         /// <summary>
         /// 绘制双列项 (居中标签 + 居中数值)
         /// </summary>
-        private static void DrawTwoColumnItem(Graphics g, MetricItem it, Theme t)
+        private static void DrawTwoColumnItem(Graphics g, MetricItem it, Theme t, Color textPrimaryColor)
         {
             if (it.Bounds == Rectangle.Empty) return;
 
@@ -142,7 +148,7 @@ namespace LiteMonitor
             string label = string.IsNullOrEmpty(it.Label) ? it.Key : it.Label;
             
             TextRenderer.DrawText(g, label, t.FontItem, it.LabelRect,
-                ThemeManager.ParseColor(t.Color.TextPrimary),
+                textPrimaryColor,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPadding);
 
             // Value (居中底部)
@@ -161,14 +167,14 @@ namespace LiteMonitor
         }
 
         // [新增] 绘制纯文本项方法
-        private static void DrawTextItem(Graphics g, MetricItem it, Theme t, bool isLast)
+        private static void DrawTextItem(Graphics g, MetricItem it, Theme t, bool isLast, Color textPrimaryColor, Color divColor)
         {
             if (it.Bounds == Rectangle.Empty) return;
 
             // 1. 绘制左侧标签 (IP)
             string label = string.IsNullOrEmpty(it.Label) ? it.Key : it.Label;
             TextRenderer.DrawText(g, label, t.FontItem, it.LabelRect,
-                ThemeManager.ParseColor(t.Color.TextPrimary),
+                textPrimaryColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
             // 2. 绘制右侧数值 (192.168.x.x)
@@ -186,9 +192,6 @@ namespace LiteMonitor
             // ★★★ 修复：补充分割线 (最后一行不画) ★★★
             if (!isLast)
             {
-                // 使用半透明的 BarBackground 作为分割线
-                Color divColor = Color.FromArgb(100, ThemeManager.ParseColor(t.Color.BarBackground));
-                
                 // [优化] 使用缓存的 Pen
                 var pen = UIUtils.GetPen(divColor, 1);
                 

@@ -14,8 +14,15 @@ namespace LiteMonitor.src.SystemServices
         // 磁盘智能缓存
         private IHardware? _cachedDiskHw;
         private DateTime _lastDiskScan = DateTime.MinValue;
-        // ★★★ [新增] 静态缓存：避免 DriveInfo 重复创建 ★★★
-        private static readonly Dictionary<string, DriveInfo> _driveInfoCache = new();
+        // ★★★ [新增] 静态缓存：避免 DriveInfo 与盘符字符串重复创建 ★★★
+        private static readonly Dictionary<char, DriveInfo> _driveInfoCache = new();
+        private static readonly string _sysPrefix = InitSysPrefix();
+
+        private static string InitSysPrefix()
+        {
+            try { return Path.GetPathRoot(Environment.SystemDirectory)?.Substring(0, 2) ?? ""; }
+            catch { return ""; }
+        }
 
         public void ClearCache()
         {
@@ -97,45 +104,49 @@ namespace LiteMonitor.src.SystemServices
                     float? cachedVal = ReadDiskSensor(_cachedDiskHw, key, lastValidMap, syncLock);
                     // 有读写活动或冷却期内，直接返回
                     // ★★★ [新增] 温度支持 ★★★
-                    if ((cachedVal.HasValue && cachedVal.Value > 0.1f) || key.Contains("Temp") || (DateTime.Now - _lastDiskScan).TotalSeconds < 10)
+                    if ((cachedVal.HasValue && cachedVal.Value > 0.1f) || key.Contains("Temp", StringComparison.Ordinal) || (DateTime.Now - _lastDiskScan).TotalSeconds < 10)
                         return cachedVal;
                 }
             }
-            // === [核心修复] 逻辑分区处理：使用缓存的 DriveInfo ===
+            // === [核心修复] 逻辑分区处理：使用缓存的 DriveInfo (无 Split 字符串分配) ===
             // key 格式如: DISK.C.Used
-            var parts = key.Split('.');
-            if (parts.Length >= 3 && parts[1].Length == 1 && char.IsLetter(parts[1][0]))
+            if (key.Length >= 8 &&
+                key.StartsWith("DISK.", StringComparison.OrdinalIgnoreCase) &&
+                char.IsLetter(key[5]) &&
+                key[6] == '.')
             {
-                string driveLetter = parts[1]; // "C"
-                string type = parts[2];        // "Used"
-                string root = driveLetter + ":\\";
+                char driveChar = char.ToUpperInvariant(key[5]);
+                int nextDot = key.IndexOf('.', 7);
+                ReadOnlySpan<char> typeSpan = nextDot >= 0 ? key.AsSpan(7, nextDot - 7) : key.AsSpan(7);
 
-                DriveInfo di;
-                // ★★★ 优先查缓存 ★★★
-                if (!_driveInfoCache.TryGetValue(root, out di))
+                if (!_driveInfoCache.TryGetValue(driveChar, out var di))
                 {
-                    try 
-                    { 
-                        di = new DriveInfo(root); 
-                        _driveInfoCache[root] = di; // 存入缓存
-                    } 
+                    try
+                    {
+                        di = new DriveInfo(driveChar + ":\\");
+                        _driveInfoCache[driveChar] = di;
+                    }
                     catch { return null; }
                 }
 
-                if (type == "Used") 
+                if (typeSpan.Equals("Used", StringComparison.Ordinal))
                 {
-                    try 
-                    { 
+                    try
+                    {
                         // IsReady 不会产生 Volume 字符串垃圾
                         if (di.IsReady) return (100f - (float)((double)di.TotalFreeSpace / di.TotalSize * 100.0));
-                    } 
+                    }
                     catch { return 0f; }
                 }
             }
             // ★★★ [新增] B. 尝试启动时缓存 (Settings 记忆) ★★★
             if (_cachedDiskHw == null && !string.IsNullOrEmpty(cfg.LastAutoDisk))
             {
-                var savedHw = computer.Hardware.FirstOrDefault(h => h.Name == cfg.LastAutoDisk);
+                IHardware? savedHw = null;
+                foreach (var h in computer.Hardware)
+                {
+                    if (h.Name == cfg.LastAutoDisk) { savedHw = h; break; }
+                }
                 if (savedHw != null)
                 {
                     _cachedDiskHw = savedHw;
@@ -145,22 +156,37 @@ namespace LiteMonitor.src.SystemServices
             }
 
             // C. 全盘扫描
-            string sysPrefix = "";
-            try { sysPrefix = Path.GetPathRoot(Environment.SystemDirectory)?.Substring(0, 2) ?? ""; } catch { }
+            string sysPrefix = _sysPrefix;
 
             IHardware? bestHw = null;
             double bestScore = double.MinValue;
             ISensor? bestTarget = null;
 
-            foreach (var hw in computer.Hardware.Where(h => h.HardwareType == HardwareType.Storage))
+            foreach (var hw in computer.Hardware)
             {
-                bool isSystem = !string.IsNullOrEmpty(sysPrefix) && (SensorMap.Has(hw.Name, sysPrefix) || hw.Sensors.Any(s => SensorMap.Has(s.Name, sysPrefix)));
+                if (hw.HardwareType != HardwareType.Storage) continue;
+
+                bool isSystem = false;
+                if (!string.IsNullOrEmpty(sysPrefix))
+                {
+                    if (SensorMap.Has(hw.Name, sysPrefix))
+                    {
+                        isSystem = true;
+                    }
+                    else
+                    {
+                        foreach (var s in hw.Sensors)
+                        {
+                            if (SensorMap.Has(s.Name, sysPrefix)) { isSystem = true; break; }
+                        }
+                    }
+                }
                 ISensor? read = null, write = null;
                 foreach (var s in hw.Sensors)
                 {
                     if (s.SensorType != SensorType.Throughput) continue;
-                    if (SensorMap.Has(s.Name, "read")) read ??= s;
-                    if (SensorMap.Has(s.Name, "write")) write ??= s;
+                    if (read == null && SensorMap.Has(s.Name, "read")) read = s;
+                    if (write == null && SensorMap.Has(s.Name, "write")) write = s;
                 }
                 if (read == null && write == null) continue;
 
