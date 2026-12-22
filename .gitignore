@@ -6,3 +6,4 @@ artifacts/
 .trae/
 *.user
 *.suo
+/.github
