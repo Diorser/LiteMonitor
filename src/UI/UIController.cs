@@ -118,8 +118,7 @@ namespace LiteMonitor
             _form.BackColor = ThemeManager.ParseColor(t.Color.Background);
 
             _timer.Interval = Math.Max(80, _cfg.RefreshMs);
-            _form.Invalidate();
-            _form.Update();
+            MainForm.RenderNow();
         }
 
         public void RebuildLayout()
@@ -127,51 +126,61 @@ namespace LiteMonitor
             BuildMetrics();
             BuildHorizontalColumns(); 
             _layoutDirty = true;
-            _form.Invalidate();
-            _form.Update();
+            MainForm.RenderNow();
         }
 
         public void SetDragging(bool dragging) => _dragging = dragging;
 
-        public void Render(Graphics g)
+        /// <summary>
+        /// 确保布局已按最新数据计算，并同步窗口尺寸。
+        /// 分层窗口渲染必须在创建位图前调用，以获得最终尺寸。
+        /// </summary>
+        public Size EnsureLayout()
         {
             var t = ThemeManager.Current;
             _layout ??= new UILayout(t);
 
-            // === 横屏模式 ===
             if (_cfg.HorizontalMode)
             {
                 _hxLayout ??= new HorizontalLayout(t, _form.Width, LayoutMode.Horizontal);
-
-                // [通用方案] 动态检测是否需要重新计算布局
-                // 移至 Tick() 中低频检查，避免 Render 高频调用
                 if (_layoutDirty)
                 {
                     int h = _hxLayout.Build(_hxColsHorizontal);
-                    // 同样建议横屏模式也使用 ClientSize
-                    // _form.Width = ... 
-                    // _form.Height = h;
                     _form.ClientSize = new Size(_hxLayout.PanelWidth, h);
                     _layoutDirty = false;
                 }
-                HorizontalRenderer.Render(g, t, _hxColsHorizontal, _hxLayout.PanelWidth);
-                return;
             }
-
-            // === 竖屏模式 ===
-            if (_layoutDirty)
+            else if (_layoutDirty)
             {
                 int h = _layout.Build(_groups);
-                // [修复2补充] 设置高度时也使用 ClientSize，确保高度精准
                 _form.ClientSize = new Size(_form.ClientSize.Width, h);
                 _layoutDirty = false;
             }
 
-            // === [关键修改] 获取布局中的看板信息 ===
-            // var dashboard = _layout.Dashboard; // 已移除
-            // ==========================================
+            return _form.ClientSize;
+        }
 
-            UIRenderer.Render(g, _groups, t);
+        /// <param name="fadeAlpha">启动渐入系数（0-1），同时作用于背景与文字</param>
+        public void Render(Graphics g, double fadeAlpha = 1.0)
+        {
+            var t = ThemeManager.Current;
+            EnsureLayout();
+
+            double fade = Math.Clamp(fadeAlpha, 0.0, 1.0);
+
+            // 背景与文字透明度分离：背景走面板填充，文字单独控制
+            double bgAlpha = Math.Clamp(_cfg.Opacity, 0.0, 1.0) * fade;
+            double textAlpha = Math.Clamp(_cfg.TextOpacity, 0.0, 1.0) * fade;
+
+            // === 横屏模式 ===
+            if (_cfg.HorizontalMode)
+            {
+                HorizontalRenderer.Render(g, t, _hxColsHorizontal, _hxLayout!.PanelWidth, bgAlpha, textAlpha);
+                return;
+            }
+
+            // === 竖屏模式 ===
+            UIRenderer.Render(g, _groups, t, bgAlpha, textAlpha);
         }
 
         private bool _busy = false;
@@ -249,7 +258,8 @@ namespace LiteMonitor
                     }
                 }
 
-                _form.Invalidate();   
+                // 分层窗口不接收 WM_PAINT，必须直接渲染
+                MainForm.RenderNow();
             }
             finally
             {
@@ -461,13 +471,20 @@ namespace LiteMonitor
 
             if ((DateTime.Now - _cfg.LastAlertTime).TotalMinutes < 3) return;
 
-            int globalThreshold = _cfg.AlertTempThreshold; 
-            int diskThreshold = Math.Min(globalThreshold - 20, 60); 
+            // ★★★ [细化] 各分类使用独立的严重阈值 (告警阈值设置页中的"严重数值") ★★★
+            var th = _cfg.Thresholds;
+            int globalThreshold = _cfg.AlertTempThreshold; // 主板温度沿用全局报警阈值
+            int cpuThreshold = (int)th.CpuTemp.Crit;
+            int gpuThreshold = (int)th.GpuTemp.Crit;
+            int vramThreshold = (int)th.VramTemp.Crit;
+            int memThreshold = (int)th.MemTemp.Crit;
+            int ssdThreshold = (int)th.SsdTemp.Crit;
+            int hddThreshold = (int)th.HddTemp.Crit;
 
             List<string> alertLines = new List<string>();
             string alertTitle = LanguageManager.T("Menu.AlertTemp"); 
 
-            void Check(string key, float? val, int threshold, string label, string msgSuffix = "")
+            void Check(string key, float? val, int threshold, string label)
             {
                 if (val.HasValue && val.Value >= threshold)
                 {
@@ -476,7 +493,7 @@ namespace LiteMonitor
                     
                     if ((DateTime.Now - _overheatStartTimes[key]).TotalSeconds >= 5)
                     {
-                        alertLines.Add($"{label} {alertTitle}: 🔥{val:F0}°C{msgSuffix}");
+                        alertLines.Add($"{label} {alertTitle}: 🔥{val:F0}°C (>{threshold}°C)");
                     }
                 }
                 else
@@ -486,20 +503,50 @@ namespace LiteMonitor
                 }
             }
 
-            Check("CPU.Temp", _mon.Get("CPU.Temp"), globalThreshold, LanguageManager.T("Short.CPU.Temp"));
-            Check("GPU.Temp", _mon.Get("GPU.Temp"), globalThreshold, LanguageManager.T("Short.GPU.Temp"));
+            Check("CPU.Temp", _mon.Get("CPU.Temp"), cpuThreshold, LanguageManager.T("Short.CPU.Temp"));
+            Check("GPU.Temp", _mon.Get("GPU.Temp"), gpuThreshold, LanguageManager.T("Short.GPU.Temp"));
+            Check("GPU.VRAM.Temp", _mon.Get("GPU.VRAM.Temp"), vramThreshold, LanguageManager.T("Short.GPU.VRAM"));
+            Check("MEM.Temp", _mon.Get("MEM.Temp"), memThreshold, LanguageManager.T("Short.MEM.Load"));
+
+            // 多内存条温度项 (MEM.Temp@<内存条名>)
+            if (_cfg.MonitorItems != null)
+            {
+                foreach (var item in _cfg.MonitorItems)
+                {
+                    if (item.Key != null && item.Key.StartsWith(Settings.MemoryTempKeyPrefix, StringComparison.OrdinalIgnoreCase))
+                        Check(item.Key, _mon.Get(item.Key), memThreshold,
+                            string.IsNullOrWhiteSpace(item.DisplayLabel) ? Settings.GetMemoryNameFromTempKey(item.Key) : item.DisplayLabel);
+                }
+            }
+
             Check("MOBO.Temp", _mon.Get("MOBO.Temp"), globalThreshold, LanguageManager.T("Short.MOBO.Temp"));
-            Check("DISK.Temp", _mon.Get("DISK.Temp"), diskThreshold, LanguageManager.T("Short.DISK.Temp"), $" (>{diskThreshold}°C)");
+
+            // 磁盘温度：区分 SSD / HDD 阈值
+            int diskTempThreshold(string diskName) => DiskManager.IsHddName(diskName) ? hddThreshold : ssdThreshold;
+
+            Check("DISK.Temp", _mon.Get("DISK.Temp"), diskTempThreshold(_cfg.PreferredDisk ?? ""),
+                LanguageManager.T("Short.DISK.Temp"));
+
+            if (_cfg.MonitorItems != null)
+            {
+                foreach (var item in _cfg.MonitorItems)
+                {
+                    if (item.Key != null && item.Key.StartsWith(DiskManager.TempKeyPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string diskName = DiskManager.GetDiskNameFromTempKey(item.Key);
+                        Check(item.Key, _mon.Get(item.Key), diskTempThreshold(diskName),
+                            string.IsNullOrWhiteSpace(item.DisplayLabel) ? diskName : item.DisplayLabel);
+                    }
+                }
+            }
+
+            // 用户绑定的 SSD/HDD 温度传感器
+            Check("SSD.Temp", _mon.Get("SSD.Temp"), ssdThreshold, LanguageManager.T("Short.DISK.Temp") + " SSD");
+            Check("HDD.Temp", _mon.Get("HDD.Temp"), hddThreshold, LanguageManager.T("Short.DISK.Temp") + " HDD");
 
             if (alertLines.Count > 0)
             {
-                string thresholdText = (alertLines.Count == 1 && alertLines[0].StartsWith("DISK")) 
-                    ? $"(>{diskThreshold}°C)" 
-                    : $"(>{globalThreshold}°C)";
-
-                alertTitle += $" {thresholdText}";
                 string bodyText = string.Join("\n", alertLines);
-                
                 ((MainForm)_form).ShowNotification(alertTitle, bodyText, ToolTipIcon.Warning);
                 _cfg.LastAlertTime = DateTime.Now;
             }

@@ -11,6 +11,7 @@ using LiteMonitor.src.UI.Helpers;
 using System.Collections.Generic;
 using System.Diagnostics;
 using LiteMonitor.src.SystemServices.InfoService;
+using LiteMonitor.src.WebServer;
 
 namespace LiteMonitor
 {
@@ -148,6 +149,31 @@ namespace LiteMonitor
             // 将子项加入父菜单
             itemWeb.DropDownItems.Add(itemWebEnable);
             itemWeb.DropDownItems.Add(itemWebOpen);
+
+            // 3. 子项：网页界面风格 (任务管理器「性能」风格 / 原版看板)
+            var itemWebUi = new ToolStripMenuItem(LanguageManager.T("Menu.WebUiMode"));
+            var itemWebUiPerf = new ToolStripMenuItem(LanguageManager.T("Menu.WebUiPerf"))
+            {
+                Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Perf
+            };
+            var itemWebUiClassic = new ToolStripMenuItem(LanguageManager.T("Menu.WebUiClassic"))
+            {
+                Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Classic
+            };
+
+            void SetWebUi(string mode)
+            {
+                AppActions.ApplyWebUiMode(cfg, mode);
+                itemWebUiPerf.Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Perf;
+                itemWebUiClassic.Checked = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Classic;
+            }
+
+            itemWebUiPerf.Click += (s, e) => SetWebUi(WebUiModes.Perf);
+            itemWebUiClassic.Click += (s, e) => SetWebUi(WebUiModes.Classic);
+
+            itemWebUi.DropDownItems.Add(itemWebUiPerf);
+            itemWebUi.DropDownItems.Add(itemWebUiClassic);
+            itemWeb.DropDownItems.Add(itemWebUi);
             // 将父菜单加入“显示模式”组 (或者您可以根据喜好移到 menu.Items.Add(itemWeb) 放到外层)
             modeRoot.DropDownItems.Add(itemWeb);
             
@@ -206,7 +232,7 @@ namespace LiteMonitor
             
            
 
-            // === 透明度 ===
+            // === 背景透明度 ===
             var opacityRoot = new ToolStripMenuItem(LanguageManager.T("Menu.Opacity"));
             double[] presetOps = { 1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.6, 0.5, 0.4, 0.3 };
             
@@ -232,6 +258,30 @@ namespace LiteMonitor
                 opacityRoot.DropDownItems.Add(item);
             }
             modeRoot.DropDownItems.Add(opacityRoot);
+
+            // === 文字透明度 ===
+            var textOpacityRoot = new ToolStripMenuItem(LanguageManager.T("Menu.TextOpacity"));
+            EventHandler onTextOpacityClick = (s, e) =>
+            {
+                if (s is ToolStripMenuItem item && item.Tag is double val)
+                {
+                    cfg.TextOpacity = val;
+                    cfg.Save();
+                    AppActions.ApplyWindowAttributes(cfg, form);
+                }
+            };
+
+            foreach (var val in presetOps)
+            {
+                var item = new ToolStripMenuItem($"{val * 100:0}%")
+                {
+                    Checked = Math.Abs(cfg.TextOpacity - val) < 0.01,
+                    Tag = val
+                };
+                item.Click += onTextOpacityClick;
+                textOpacityRoot.DropDownItems.Add(item);
+            }
+            modeRoot.DropDownItems.Add(textOpacityRoot);
 
             // === 界面宽度 ===
             var widthRoot = new ToolStripMenuItem(LanguageManager.T("Menu.Width"));

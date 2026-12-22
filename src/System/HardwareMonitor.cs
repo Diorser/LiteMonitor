@@ -82,8 +82,9 @@ namespace LiteMonitor.src.SystemServices
                 // 开启电池监控
                 IsBatteryEnabled = true,
 
-                // 顺便确保 PSU 也关闭（通常不需要监控电源模块，除非是高端 Corsair 电源）
-                IsPsuEnabled = false
+                // 电源适配器输入功率/电压/电流：PSU 与功率计（无对应硬件的机器会自然跳过）
+                IsPsuEnabled = true,
+                IsPowerMonitorEnabled = true
             };
 
             // ★★★ [新增] 1. 初始化计数器管理器 (必须在 ValueProvider 之前) ★★★
@@ -215,8 +216,15 @@ namespace LiteMonitor.src.SystemServices
                             continue; 
                         }
 
-                        if (hw.HardwareType == HardwareType.Memory && requirements.NeedMem) { hw.Update(); continue; }
-                        if (hw.HardwareType == HardwareType.Battery && requirements.NeedBat) { hw.Update(); continue; }
+                        // 内存条温度可能位于 Memory 的子硬件中，必须整枝更新
+                        if (hw.HardwareType == HardwareType.Memory && requirements.NeedMem) { UpdateWithSubHardware(hw); continue; }
+                        if ((hw.HardwareType == HardwareType.Battery ||
+                             hw.HardwareType == HardwareType.Psu ||
+                             hw.HardwareType == HardwareType.PowerMonitor) && requirements.NeedBat)
+                        {
+                            hw.Update();
+                            continue;
+                        }
 
                         if (hw.HardwareType == HardwareType.Network && requirements.NeedNet)
                         {
@@ -389,11 +397,13 @@ namespace LiteMonitor.src.SystemServices
 
         private void WarmUpBatterySensors()
         {
-            // 电池传感器在新版硬件库中可能需要先 Update 才会稳定暴露数值。
-            // 只预热 Battery，避免恢复启动时全硬件 Update 带来的多显卡/磁盘卡顿。
+            // 电池/电源传感器在新版硬件库中可能需要先 Update 才会稳定暴露数值。
+            // 只预热相关硬件，避免恢复启动时全硬件 Update 带来的多显卡/磁盘卡顿。
             foreach (var hw in _computer.Hardware)
             {
-                if (hw.HardwareType == HardwareType.Battery)
+                if (hw.HardwareType == HardwareType.Battery ||
+                    hw.HardwareType == HardwareType.Psu ||
+                    hw.HardwareType == HardwareType.PowerMonitor)
                 {
                     try { hw.Update(); }
                     catch { }
@@ -435,7 +445,7 @@ namespace LiteMonitor.src.SystemServices
             
             // ★★★ [优化] 全量更新判断 ★★★
             // 如果开启了 WebServer，则需要强制更新所有硬件，因为网页端可能会查看主界面未开启的项目
-            bool forceAll = _cfg.WebServerEnabled;
+            bool forceAll = _cfg.WebServerEnabled || _cfg.AppServerEnabled;
 
             // 2. CPU: 总是需要 (因为 LHM 要读温度)
             bool needCpu = forceAll || _cfg.IsAnyEnabled("CPU");
@@ -444,7 +454,11 @@ namespace LiteMonitor.src.SystemServices
             bool needGpu = forceAll || _cfg.IsAnyEnabled("GPU");
             
             // 4. ★★★ [优化 1] 内存: 如果走了计数器，就不需要 LHM 轮询了 ★★★
-            bool needMem = forceAll || (_cfg.IsAnyEnabled("MEM") && !useCounter);
+            // 但多内存温度 (MEM.Temp@...) / 绑定或聚合温度只能从 LHM 读取，必须始终更新
+            bool needMemTemp = forceAll || _cfg.IsAnyEnabled("MEM.Temp") ||
+                               !string.IsNullOrEmpty(_cfg.PreferredMemTemp) ||
+                               _cfg.MemTempDisplayMode != 0;
+            bool needMem = forceAll || needMemTemp || (_cfg.IsAnyEnabled("MEM") && !useCounter);
             
             // 5. 网络: 保持不变
             bool needNet = forceAll || _cfg.IsAnyEnabled("NET") || _cfg.IsAnyEnabled("DATA");
@@ -454,7 +468,11 @@ namespace LiteMonitor.src.SystemServices
 
             // 6. ★★★ [优化 2] 磁盘: 智能判断 ★★★
             // 只有当 (没开计数器 OR 指定了特定盘 OR 需要看温度) 时，才需要 LHM 介入
-            bool needDiskTemp = _cfg.IsAnyEnabled("DISK.Temp");
+            bool needDiskTemp = _cfg.IsAnyEnabled("DISK.Temp") ||
+                                !string.IsNullOrEmpty(_cfg.PreferredSsdTemp) ||
+                                !string.IsNullOrEmpty(_cfg.PreferredHddTemp) ||
+                                _cfg.SsdTempDisplayMode != 0 ||
+                                _cfg.HddTempDisplayMode != 0;
             bool hasSpecificDisk = !string.IsNullOrEmpty(_cfg.PreferredDisk);
             bool needDiskSpeed = _cfg.IsAnyEnabled("DISK") && (!useCounter || hasSpecificDisk);
             bool needDisk = forceAll || needDiskSpeed || needDiskTemp;
@@ -659,6 +677,11 @@ namespace LiteMonitor.src.SystemServices
         public static List<string> ListAllFans() => HardwareScanner.ListAllFans(Instance!._computer, Instance!._lock);
 
         public static List<string> ListAllMoboTemps() => HardwareScanner.ListAllMoboTemps(Instance!._computer, Instance!._lock);
+
+        public static List<string> ListAllMemoryTemps() => HardwareScanner.ListAllMemoryTemps(Instance!._computer, Instance!._lock);
+
+        // ★★★ [新增] 按硬件分类的温度传感器列表 (温度传感器绑定页用) ★★★
+        public static HardwareScanner.TempSensorLists ListAllTempSensors() => HardwareScanner.ListAllTempSensors(Instance!._computer, Instance!._lock);
         #endregion
 
         #region Inner Visitors

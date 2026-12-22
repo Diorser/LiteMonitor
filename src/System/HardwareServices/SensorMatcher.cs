@@ -73,6 +73,8 @@ namespace LiteMonitor.src.SystemServices
             {
                 if (s.SensorType == SensorType.Load && (Has(name, "core") || Has(name, "d3d 3d"))) return "GPU.Load";
                 if (s.SensorType == SensorType.Temperature && (Has(name, "core") || Has(name, "hot spot") || Has(name, "soc") || Has(name, "vr"))) return "GPU.Temp";
+                // ★★★ [新增] 显存温度传感器 (NVIDIA 新驱动暴露 "GPU Memory" 温度) ★★★
+                if (s.SensorType == SensorType.Temperature && (Has(name, "memory") || Has(name, "vram"))) return "GPU.VRAM.Temp";
                 
                 // VRAM Logic (简化且准确)
                 // 1. 根据硬件规则判断是否应该优先找共享内存 (核显)
@@ -154,6 +156,25 @@ namespace LiteMonitor.src.SystemServices
                 }
                 if (s.SensorType == SensorType.Voltage) return "BAT.Voltage";
                 if (s.SensorType == SensorType.Current) return "BAT.Current";
+            }
+
+            // --- 电源适配器输入 (PSU / 功率计 / 主板适配器传感器) ---
+            if (type == HardwareType.Psu || type == HardwareType.PowerMonitor)
+            {
+                if (s.SensorType == SensorType.Power) return "BAT.InputPower";
+                if (s.SensorType == SensorType.Voltage) return "BAT.InputVoltage";
+                if (s.SensorType == SensorType.Current) return "BAT.InputCurrent";
+            }
+
+            // 主板 / SuperIO 上的适配器输入传感器（部分笔记本、一体机、迷你主机提供）
+            if (type == HardwareType.Motherboard || type == HardwareType.SuperIO)
+            {
+                if (Has(name, "adapter"))
+                {
+                    if (s.SensorType == SensorType.Power) return "BAT.InputPower";
+                    if (s.SensorType == SensorType.Voltage) return "BAT.InputVoltage";
+                    if (s.SensorType == SensorType.Current) return "BAT.InputCurrent";
+                }
             }
 
             return null;

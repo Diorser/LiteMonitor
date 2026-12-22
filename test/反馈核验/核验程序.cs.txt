@@ -51,7 +51,18 @@ namespace LiteMonitor
     public class Settings
     {
         public string WebServerPassword { get; set; } = "";
+<<<<<<< HEAD
+        public string WebUiMode { get; set; } = "perf";
+        public int WebRefreshMs { get; set; } = 1000;
+        public void Save() { }
         public static Settings Load() => new();
+=======
+        public string WebUiMode { get; set; } = WebUiModes.Perf;
+        public int WebRefreshMs { get; set; } = 1000;
+        private static readonly Settings Instance = new();
+        public static Settings Load() => Instance;
+        public void Save() { } // 测试配置只保存在内存中。
+>>>>>>> 227b2894c6464fd2a717f8c93613b19fea5e84a5
     }
 }
 namespace LiteMonitor.src.Core { }

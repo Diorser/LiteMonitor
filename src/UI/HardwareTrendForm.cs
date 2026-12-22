@@ -226,7 +226,17 @@ namespace LiteMonitor
                 .ToList();
 
             _chart.Title = GetCategoryTitle();
-            _chart.Threshold = _category == TrendCategory.Temperature ? _cfg.AlertTempThreshold : null;
+            // ★★★ [细化] 温度分类使用各监控项的严重阈值中最小值作为参考线 ★★★
+            float? tempThreshold = null;
+            if (_category == TrendCategory.Temperature)
+            {
+                foreach (var series in _currentSeries)
+                {
+                    var (warn, crit) = MetricUtils.GetThresholds(series.Key);
+                    if (crit > 0 && (tempThreshold == null || crit < tempThreshold)) tempThreshold = (float)crit;
+                }
+            }
+            _chart.Threshold = tempThreshold;
             _chart.EmptyText = HasEnabledMetricInCurrentCategory()
                 ? T("暂无历史数据", "No history")
                 : T("当前分类没有开启的监控项", "No enabled metrics in this group");

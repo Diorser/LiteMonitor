@@ -95,9 +95,8 @@ namespace LiteMonitor.src.Core.Actions
             if (cfg.AutoHide) form.InitAutoHideTimer();
             else form.StopAutoHideTimer();
 
-            // 透明度
-            if (Math.Abs(form.Opacity - cfg.Opacity) > 0.01)
-                form.Opacity = Math.Clamp(cfg.Opacity, 0.1, 1.0);
+            // 透明度（背景与文字独立，由渲染层直接读取配置，只需重绘）
+            form.RefreshAppearance();
 
             // 5. 刷新菜单 (确保透明度、置顶等勾选状态同步更新)
             form.RebuildMenus();
@@ -247,6 +246,48 @@ namespace LiteMonitor.src.Core.Actions
                     }
                 }
             }
+
+            // 安卓 APP 数据接口（独立端口，独立开关）
+            var appServer = PerfApiServer.Instance;
+            if (appServer != null)
+            {
+                bool appShouldRun = cfg.AppServerEnabled;
+                bool appRunning = appServer.IsRunning;
+                int appPort = cfg.AppServerPort;
+                string appPwd = cfg.WebServerPassword;
+
+                if (appShouldRun && appPort == cfg.WebServerPort)
+                {
+                    // 端口与网页服务冲突时不再监听，避免抢占
+                    if (appRunning) appServer.Stop();
+                    System.Diagnostics.Debug.WriteLine("PerfApiServer: 端口与网页服务冲突，已跳过启动");
+                }
+                else if (appShouldRun)
+                {
+                    if (!appRunning || appPort != appServer.CurrentRunningPort || appPwd != appServer.CurrentPassword)
+                    {
+                        appServer.Stop();
+                        appServer.Start(out _);
+                    }
+                }
+                else if (appRunning)
+                {
+                    appServer.Stop();
+                }
+            }
+        }
+
+        // =============================================================
+        // 8. 网页界面风格 (任务管理器「性能」风格 / 原版看板)
+        // =============================================================
+        public static void ApplyWebUiMode(Settings cfg, string mode)
+        {
+            string normalized = WebUiModes.Normalize(mode);
+            if (cfg.WebUiMode == normalized) return;
+
+            cfg.WebUiMode = normalized;
+            cfg.Save();
+            // 网页按请求实时读取该配置，已打开的页面会在下一次快照推送时检测到并自动刷新
         }
 
         // --- 内部辅助 ---

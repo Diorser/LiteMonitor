@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色主题：页面与状态栏图标同时切换为深色模式 -->
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">#1F1F1F</item>
+        <item name="android:navigationBarColor">#1F1F1F</item>
+        <item name="android:windowBackground">#1F1F1F</item>
+    </style>
+</resources>

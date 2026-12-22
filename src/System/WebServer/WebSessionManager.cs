@@ -169,23 +169,75 @@ namespace LiteMonitor.src.WebServer
                 writer.Flush();
                 SendHttpResponse(stream, 200, "application/json", ms.GetBuffer(), (int)ms.Length);
             }
+            else if (path.StartsWith("/api/ui"))
+            {
+                if (!CheckAuth(request))
+                {
+                    SendHttpResponse(stream, 401, "text/plain", Encoding.UTF8.GetBytes("Unauthorized"), 12);
+                    return;
+                }
+
+                var cfg = Settings.Load();
+                string mode = WebUiModes.Normalize(GetQueryValue(path, "mode"));
+                if (cfg.WebUiMode != mode)
+                {
+                    cfg.WebUiMode = mode;
+                    cfg.Save();
+                }
+
+                string? refresh = GetQueryValue(path, "refresh");
+                if (int.TryParse(refresh, out int refreshMs))
+                {
+                    int clamped = Math.Clamp(refreshMs, 200, 1500);
+                    if (cfg.WebRefreshMs != clamped)
+                    {
+                        cfg.WebRefreshMs = clamped;
+                        cfg.Save();
+                    }
+                }
+
+                byte[] json = Encoding.UTF8.GetBytes("{\"mode\":\"" + mode + "\",\"refresh\":" + cfg.WebRefreshMs + "}");
+                SendHttpResponse(stream, 200, "application/json", json, json.Length);
+            }
             else if (path == "/favicon.ico")
             {
                 SendHttpResponse(stream, 404, "text/html", Array.Empty<byte>(), 0);
             }
             else
             {
-                // 默认返回首页
+                // 默认返回首页（按网页界面模式决定返回任务管理器风格页面还是原版页面）
+                var cfg = Settings.Load();
                 string iconBase64 = WebPageContent.GetAppIconBase64();
-                bool authRequired = !string.IsNullOrEmpty(Settings.Load().WebServerPassword);
-                
-                string html = WebPageContent.IndexHtml
+                bool authRequired = !string.IsNullOrEmpty(cfg.WebServerPassword);
+
+                string template = WebUiModes.Normalize(cfg.WebUiMode) == WebUiModes.Perf
+                    ? PerfPageContent.Html
+                    : WebPageContent.IndexHtml;
+
+                string html = template
                     .Replace("{{FAVICON}}", !string.IsNullOrEmpty(iconBase64) ? $"<link rel='icon' type='image/png' href='data:image/png;base64,{iconBase64}'>" : "")
-                    .Replace("{{AUTH_REQUIRED}}", authRequired.ToString().ToLower());
-                
+                    .Replace("{{AUTH_REQUIRED}}", authRequired.ToString().ToLower())
+                    .Replace("{{UI_MODE}}", WebUiModes.Normalize(cfg.WebUiMode));
+
                 byte[] data = Encoding.UTF8.GetBytes(html);
                 SendHttpResponse(stream, 200, "text/html; charset=utf-8", data, data.Length);
             }
+        }
+
+        /// <summary>从请求路径的查询串中取值（值已做 URL 解码）。</summary>
+        private static string? GetQueryValue(string path, string key)
+        {
+            int queryStart = path.IndexOf('?');
+            if (queryStart < 0) return null;
+
+            foreach (string parameter in path.Substring(queryStart + 1).Split('&'))
+            {
+                int equals = parameter.IndexOf('=');
+                if (equals < 0) continue;
+                if (parameter.Substring(0, equals) != key) continue;
+                return System.Net.WebUtility.UrlDecode(parameter.Substring(equals + 1));
+            }
+            return null;
         }
 
         private bool CheckAuth(string requestHeader)
@@ -213,7 +265,7 @@ namespace LiteMonitor.src.WebServer
 
         private void SendHttpResponse(NetworkStream stream, int code, string type, byte[] body, int len)
         {
-            string headers = $"HTTP/1.1 {code} OK\r\nContent-Type: {type}\r\nContent-Length: {len}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
+            string headers = $"HTTP/1.1 {code} OK\r\nContent-Type: {type}\r\nContent-Length: {len}\r\nCache-Control: no-store, no-cache, must-revalidate\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
             byte[] hBytes = Encoding.UTF8.GetBytes(headers);
             stream.Write(hBytes, 0, hBytes.Length);
             if (len > 0) stream.Write(body, 0, len);
@@ -300,8 +352,9 @@ namespace LiteMonitor.src.WebServer
                     if (buffer != null) ArrayPool<byte>.Shared.Return(buffer);
                 }
 
-                // 正常广播频率：每秒一次
-                await Task.Delay(1000);
+                // 广播频率由网页刷新间隔设置决定（200 ~ 1500 毫秒）
+                int interval = Math.Clamp(Settings.Load().WebRefreshMs, 200, 1500);
+                await Task.Delay(interval);
             }
         }
 

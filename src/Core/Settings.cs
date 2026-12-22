@@ -20,7 +20,10 @@ namespace LiteMonitor
         // ====== 界面与行为 ======
         public bool AutoCheckUpdate { get; set; } = true; // ★★★ [新增] 自动检查更新 ★★★
         public bool HorizontalMode { get; set; } = false;
+        // 背景透明度（原整体透明度）
         public double Opacity { get; set; } = 0.85;
+        // 文字透明度，与背景独立
+        public double TextOpacity { get; set; } = 1.0;
         public string Language { get; set; } = "";
         public bool ClickThrough { get; set; } = false;
         public bool AutoHide { get; set; } = true;
@@ -40,6 +43,19 @@ namespace LiteMonitor
         public string PreferredCpuPump { get; set; } = ""; // 保存用户选的水冷接口
         public string PreferredCaseFan { get; set; } = "";
         public string PreferredMoboTemp { get; set; } = "";
+
+        // ★★★ [新增] 温度传感器绑定 (格式与 PreferredMoboTemp 一致: "SensorName [HardwareName]", 空 = 自动) ★★★
+        public string PreferredCpuTemp { get; set; } = "";
+        public string PreferredGpuTemp { get; set; } = "";
+        public string PreferredVramTemp { get; set; } = "";  // 显存温度
+        public string PreferredMemTemp { get; set; } = "";   // 内存温度
+        public string PreferredSsdTemp { get; set; } = "";   // SSD 温度
+        public string PreferredHddTemp { get; set; } = "";   // HDD 温度
+
+        // ★★★ [新增] 分类温度聚合显示模式: 0=单传感器(绑定/自动), 1=最高温度, 2=平均温度 ★★★
+        public int MemTempDisplayMode { get; set; } = 0;
+        public int SsdTempDisplayMode { get; set; } = 0;
+        public int HddTempDisplayMode { get; set; } = 0;
         
         // 主窗体所在的屏幕设备名 (用于记忆上次位置)
         public string ScreenDevice { get; set; } = "";
@@ -82,6 +98,13 @@ namespace LiteMonitor
         public const int DEFAULT_TB_INNER_BOLD = 8; // 粗字模式标签与值间距默认值（更宽的间距适配粗体）
         public const int DEFAULT_TB_INNER_REGULAR = 6; // 细字模式标签与值间距默认值（紧凑布局）
         public const int DEFAULT_TB_VOFF = 2; // 任务栏垂直内边距默认值（用于垂直居中微调）
+
+        // ★★★ [新增] 多内存温度：监控项 Key 格式 MEM.Temp@<内存条名> ★★★
+        public const string MemoryTempKeyPrefix = "MEM.Temp@";
+        public static string MakeMemoryTempKey(string memoryName) => MemoryTempKeyPrefix + memoryName;
+        public static string GetMemoryNameFromTempKey(string key) =>
+            key != null && key.StartsWith(MemoryTempKeyPrefix, StringComparison.OrdinalIgnoreCase)
+                ? key.Substring(MemoryTempKeyPrefix.Length) : "";
 
         
         // ★★★ 新增：指定任务栏显示的屏幕设备名 ("" = 自动/主屏) ★★★
@@ -141,6 +164,16 @@ namespace LiteMonitor
         public bool WebServerEnabled { get; set; } = false;
         public int WebServerPort { get; set; } = 5000; // 默认端口
         public string WebServerPassword { get; set; } = ""; // 访问密码
+
+        // ====== 网页版界面 ======
+        // "perf" = 任务管理器「性能」风格, "classic" = 原版看板
+        public string WebUiMode { get; set; } = "perf";
+        // 网页数据刷新间隔（毫秒），有效范围 200 ~ 1500
+        public int WebRefreshMs { get; set; } = 1000;
+
+        // ====== 安卓 APP 数据接口（与网页端口相互独立）======
+        public bool AppServerEnabled { get; set; } = true;
+        public int AppServerPort { get; set; } = 8088;
         
         public ThresholdsSet Thresholds { get; set; } = new ThresholdsSet();
 
@@ -241,7 +274,10 @@ namespace LiteMonitor
                 CachedPropShortLabelKey = UIUtils.Intern("PROP.ShortLabel." + _key);
                 CachedItemsKey = UIUtils.Intern("Items." + _key);
 
-                if (_key == "MEM.Load" || _key == "MOBO.Temp" || _key == "DISK.Temp" || _key == "CASE.Fan"|| _key == "FPS") 
+                if (_key == "MEM.Load" || _key == "MOBO.Temp" || _key == "DISK.Temp" || _key == "CASE.Fan"|| _key == "FPS" ||
+                    _key == "MEM.Temp" || _key == "SSD.Temp" || _key == "HDD.Temp" ||
+                    _key.StartsWith("DISK.Temp@", StringComparison.OrdinalIgnoreCase) ||
+                    _key.StartsWith(Settings.MemoryTempKeyPrefix, StringComparison.OrdinalIgnoreCase)) 
                     CachedUIGroup = "HOST"; 
                 else if (_key.StartsWith("DASH."))
                 {
@@ -306,7 +342,12 @@ namespace LiteMonitor
                     Key == "MOBO.Temp" || 
                     Key == "DISK.Temp" || 
                     Key == "CASE.Fan"|| 
-                    Key == "FPS") 
+                    Key == "FPS" ||
+                    Key == "MEM.Temp" || 
+                    Key == "SSD.Temp" || 
+                    Key == "HDD.Temp" ||
+                    Key.StartsWith("DISK.Temp@", StringComparison.OrdinalIgnoreCase) ||
+                    Key.StartsWith(Settings.MemoryTempKeyPrefix, StringComparison.OrdinalIgnoreCase)) 
                 { 
                     return "HOST"; 
                 } 
@@ -324,7 +365,15 @@ namespace LiteMonitor
     public class ThresholdsSet
     {
         public ValueRange Load { get; set; } = new ValueRange { Warn = 60, Crit = 85 };
-        public ValueRange Temp { get; set; } = new ValueRange { Warn = 50, Crit = 70 };
+        public ValueRange Temp { get; set; } = new ValueRange { Warn = 50, Crit = 70 }; // 兼容保留：主板温度等未细分项
+
+        // ★★★ [新增] 细分温度阈值 ★★★
+        public ValueRange CpuTemp { get; set; } = new ValueRange { Warn = 60, Crit = 80 };
+        public ValueRange GpuTemp { get; set; } = new ValueRange { Warn = 60, Crit = 80 };
+        public ValueRange VramTemp { get; set; } = new ValueRange { Warn = 70, Crit = 88 };  // 显存温度
+        public ValueRange MemTemp { get; set; } = new ValueRange { Warn = 45, Crit = 60 };   // 内存温度
+        public ValueRange SsdTemp { get; set; } = new ValueRange { Warn = 55, Crit = 70 };   // SSD 温度
+        public ValueRange HddTemp { get; set; } = new ValueRange { Warn = 45, Crit = 55 };   // HDD 温度
         public ValueRange DiskIOMB { get; set; } = new ValueRange { Warn = 2, Crit = 8 };
         public ValueRange NetUpMB { get; set; } = new ValueRange { Warn = 1, Crit = 2 };
         public ValueRange NetDownMB { get; set; } = new ValueRange { Warn = 2, Crit = 8 };

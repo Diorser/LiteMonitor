@@ -47,7 +47,14 @@ namespace LiteMonitor.src.UI.SettingsPage
             grpHardware.AddHint(LanguageManager.T("Menu.ThresholdsTips"));
             
             grpHardware.AddThreshold(this, LanguageManager.T("Menu.HardwareLoad"), "%", Config.Thresholds.Load);
-            grpHardware.AddThreshold(this, LanguageManager.T("Menu.HardwareTemp"), "°C", Config.Thresholds.Temp);
+
+            // ★★★ [细化] 硬件温度阈值拆分为六类 ★★★
+            grpHardware.AddThreshold(this, LanguageManager.T("Menu.CpuTemp"), "°C", Config.Thresholds.CpuTemp);
+            grpHardware.AddThreshold(this, LanguageManager.T("Menu.GpuTemp"), "°C", Config.Thresholds.GpuTemp);
+            grpHardware.AddThreshold(this, LanguageManager.T("Menu.VramTemp"), "°C", Config.Thresholds.VramTemp);
+            grpHardware.AddThreshold(this, LanguageManager.T("Menu.MemTemp"), "°C", Config.Thresholds.MemTemp);
+            grpHardware.AddThreshold(this, LanguageManager.T("Menu.SsdTemp"), "°C", Config.Thresholds.SsdTemp);
+            grpHardware.AddThreshold(this, LanguageManager.T("Menu.HddTemp"), "°C", Config.Thresholds.HddTemp);
 
             AddGroupToPage(grpHardware);
 

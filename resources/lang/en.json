@@ -8,7 +8,7 @@
     "DISK": "💽Disk",
     "NET": "🌐Net",
     "DATA": "📈Traffic",
-    "BAT": "🔋Battery"
+    "BAT": "🔌Power"
   },
   "Items": {
     "DASH.HOST": "Hostname",
@@ -19,6 +19,9 @@
     "BAT.Power": "Bat Pwr",
     "BAT.Voltage": "Bat Volt",
     "BAT.Current": "Bat Curr",
+    "BAT.InputPower": "Pwr In",
+    "BAT.InputVoltage": "Volt In",
+    "BAT.InputCurrent": "Curr In",
     "CPU.Load": "CPU Usage",
     "CPU.Temp": "CPU Temp",
     "CPU.Clock": "CPU Clock",
@@ -33,6 +36,9 @@
     "GPU.Power": "GPU Pwr",
     "GPU.Fan": "GPU Fan",
     "MEM.Load": "RAM Usage",
+    "MEM.Temp": "Memory Temp",
+    "SSD.Temp": "SSD Temp",
+    "HDD.Temp": "HDD Temp",
     "FPS": "FPS",
     "MOBO.Temp": "MOBO Temp",
     "CASE.Fan": "Case Fan",
@@ -63,6 +69,9 @@
     "GPU.Power": "GPWR",
     "GPU.Fan": "GFAN",
     "MEM.Load": "RAM",
+    "MEM.Temp": "Mem",
+    "SSD.Temp": "SSD",
+    "HDD.Temp": "HDD",
     "FPS": "FPS",
     "MOBO.Temp": "MOBO",
     "CASE.Fan": "Case",
@@ -76,7 +85,10 @@
     "BAT.Percent": "BAT",
     "BAT.Power": "BPWR",
     "BAT.Voltage": "BVOL",
-    "BAT.Current": "BCUR"
+    "BAT.Current": "BCUR",
+    "BAT.InputPower": "IPWR",
+    "BAT.InputVoltage": "IVOL",
+    "BAT.InputCurrent": "ICUR"
   },
   "Menu": {
     "__Comment_Global__": "--- Global ---",
@@ -129,6 +141,9 @@
     "WebServerPassword": "Password",
     "WebServerPasswordTip": "Empty for none",
     "OpenWeb": "Open Web",
+    "WebUiMode": "Web interface",
+    "WebUiPerf": "Task Manager style",
+    "WebUiClassic": "Classic dashboard",
     "WebServerTip": "⚠️Web enabled. Mobile access via LAN 'IP:Port' or remote 'IPv6:Port'.",
 
     "Appearance": "Appearance",
@@ -138,7 +153,8 @@
     "Horizontal": "Bar",
     "Width": "Width",
     "Scale": "Scale",
-    "Opacity": "Opacity",
+    "Opacity": "Background Opacity",
+    "TextOpacity": "Text Opacity",
     "Percent": "Percent",
     "UsedSize": "Used Size",
 
@@ -198,6 +214,22 @@
     "GeneralHardware": "Hardware",
     "HardwareLoad": "Load",
     "HardwareTemp": "Temp",
+
+    "CpuTemp": "CPU Temp",
+    "GpuTemp": "GPU Temp",
+    "VramTemp": "VRAM Temp",
+    "MemTemp": "Memory Temp",
+    "SsdTemp": "SSD Temp",
+    "HddTemp": "HDD Temp",
+
+    "TempSensorBind": "Temp Sensor Binding",
+    "TempAggSingle": "Single sensor",
+    "TempAggMax": "Highest temp",
+    "TempAggAvg": "Average temp",
+    "MemTempMode": "Memory temp mode",
+    "SsdTempMode": "SSD temp mode",
+    "HddTempMode": "HDD temp mode",
+    "SensorBindTip": "⚠️Manually bind a temperature sensor for each category (auto by default); the bound sensor will be used for display and overheat alerts",
 
     "NetworkDiskSpeed": "I/O Speed",
     "DiskIOSpeed": "Disk I/O",
