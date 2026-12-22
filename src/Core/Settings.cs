@@ -170,6 +170,10 @@ namespace LiteMonitor
         public string WebUiMode { get; set; } = "perf";
         // 网页数据刷新间隔（毫秒），有效范围 200 ~ 1500
         public int WebRefreshMs { get; set; } = 1000;
+
+        // ====== 安卓 APP 数据接口（与网页端口相互独立）======
+        public bool AppServerEnabled { get; set; } = true;
+        public int AppServerPort { get; set; } = 8088;
         
         public ThresholdsSet Thresholds { get; set; } = new ThresholdsSet();
 

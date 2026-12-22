@@ -246,6 +246,35 @@ namespace LiteMonitor.src.Core.Actions
                     }
                 }
             }
+
+            // 安卓 APP 数据接口（独立端口，独立开关）
+            var appServer = PerfApiServer.Instance;
+            if (appServer != null)
+            {
+                bool appShouldRun = cfg.AppServerEnabled;
+                bool appRunning = appServer.IsRunning;
+                int appPort = cfg.AppServerPort;
+                string appPwd = cfg.WebServerPassword;
+
+                if (appShouldRun && appPort == cfg.WebServerPort)
+                {
+                    // 端口与网页服务冲突时不再监听，避免抢占
+                    if (appRunning) appServer.Stop();
+                    System.Diagnostics.Debug.WriteLine("PerfApiServer: 端口与网页服务冲突，已跳过启动");
+                }
+                else if (appShouldRun)
+                {
+                    if (!appRunning || appPort != appServer.CurrentRunningPort || appPwd != appServer.CurrentPassword)
+                    {
+                        appServer.Stop();
+                        appServer.Start(out _);
+                    }
+                }
+                else if (appRunning)
+                {
+                    appServer.Stop();
+                }
+            }
         }
 
         // =============================================================

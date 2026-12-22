@@ -19,11 +19,18 @@ namespace LiteMonitor.src.WebServer
         public static void Write(Utf8JsonWriter writer)
         {
             var hw = HardwareMonitor.Instance;
-            var info = TaskManagerInfoService.Instance;
-            info.EnsureStarted();
 
             writer.WriteStartObject("perf");
             writer.WriteNumber("ts", DateTimeOffset.Now.ToUnixTimeMilliseconds());
+
+            if (hw == null)
+            {
+                writer.WriteEndObject();
+                return;
+            }
+
+            var info = TaskManagerInfoService.Instance;
+            info.EnsureStarted();
 
             WriteCpu(writer, hw, info);
             WriteMemory(writer, hw, info);

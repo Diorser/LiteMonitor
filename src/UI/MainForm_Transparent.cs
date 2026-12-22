@@ -148,6 +148,7 @@ namespace LiteMonitor
             src.Plugins.PluginManager.Instance.Start();
             _ui = new UIController(_cfg, this);
             new src.WebServer.LiteWebServer(_cfg);
+            new src.WebServer.PerfApiServer(_cfg);
 
             // 5. 设置背景色 (这是关键！解耦时漏掉了这行，导致背景是系统默认色而非透明或皮肤色)
             BackColor = ThemeManager.ParseColor(ThemeManager.Current.Color.Background);
@@ -392,6 +393,15 @@ namespace LiteMonitor
                          ToolTipIcon.Error);
                 }
             }
+
+            // 启动安卓 APP 数据接口（独立端口）
+            if (_cfg.AppServerEnabled)
+            {
+                if (src.WebServer.PerfApiServer.Instance?.Start(out string appErr) == false)
+                {
+                    System.Diagnostics.Debug.WriteLine("PerfApiServer start failed: " + appErr);
+                }
+            }
             // 这样既检查了驱动，也检查了更新，以及置顶 透明度 穿透 等，而且时机完美（窗口显示后）
             if (_bizHelper != null)
             {
@@ -414,6 +424,7 @@ namespace LiteMonitor
             TrafficLogger.Save(); 
             HardwareHistoryLogger.Save();
             src.WebServer.LiteWebServer.Instance?.Stop();
+            src.WebServer.PerfApiServer.Instance?.Stop();
             
             base.OnFormClosed(e);
             
